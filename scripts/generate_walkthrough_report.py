@@ -224,6 +224,19 @@ def render_html(ctx: dict[str, Any]) -> str:
         'uv run python scripts/prepopulate_observability.py '
         '--runtime-name "$AGENT_RUNTIME_NAME" --sessions 10'
     )
+    cmd_pr_diff = "diff -u app/prompts/weak_instruction.txt app/prompts/fixed_instruction.txt"
+    cmd_sim_weak = (
+        "source /home/jupyter/@ME/agentops-sim/.env.demo\n"
+        'uv run python scripts/run_ci_simulation.py --prompt-variant weak '
+        '--display-name "PR #1 (FAIL — weak policy) · Pre-Launch Simulation" '
+        "--min-task-success 0.80 --min-tool-use 0.85 --submit-console"
+    )
+    cmd_sim_fixed = (
+        "source /home/jupyter/@ME/agentops-sim/.env.demo\n"
+        'uv run python scripts/run_ci_simulation.py --prompt-variant fixed '
+        '--display-name "PR #2 (PASS — fixed policy) · Pre-Launch Simulation" '
+        "--min-task-success 0.80 --min-tool-use 0.85 --submit-console"
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -354,18 +367,58 @@ def render_html(ctx: dict[str, Any]) -> str:
     font-weight: 850;
     letter-spacing: -0.015em;
   }}
-  .sec-num {{
-    display: inline-grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
+  .sec-badge {{
+    display: inline-block;
+    padding: 0.16rem 0.52rem;
     border-radius: 5px;
-    background: var(--ink);
-    color: var(--bg);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-right: 0.5rem;
+    vertical-align: middle;
+  }}
+  .sec-badge-muted {{
+    background: var(--subtle-bg);
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+  }}
+  .sec-badge-demo {{
+    background: var(--blue);
+    color: #fff;
+    border: 1.5px solid var(--blue);
+  }}
+  .demo-divider {{
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 2rem 0 1.4rem;
+  }}
+  .demo-divider::before,
+  .demo-divider::after {{
+    content: "";
+    flex: 1;
+    height: 2px;
+    background: var(--blue);
+  }}
+  .demo-divider-label {{
+    font-family: var(--mono);
     font-size: 0.75rem;
-    font-weight: 800;
-    margin-right: 0.45rem;
-    vertical-align: text-bottom;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-bg);
+    border: 1.5px solid var(--blue);
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }}
+  .jump-link-demo {{
+    color: var(--blue);
+    border-color: var(--blue);
+    background: var(--blue-bg);
   }}
   .sec-meta {{
     font-size: 0.76rem;
@@ -658,6 +711,34 @@ def render_html(ctx: dict[str, Any]) -> str:
     padding: 0;
     white-space: nowrap;
   }}
+  .cmd-multi {{
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 0.62rem 0.85rem;
+    border-radius: 7px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    overflow-x: auto;
+    margin: 0.3rem 0 0.65rem;
+  }}
+  .cmd-multi pre {{
+    margin: 0;
+    white-space: pre;
+    font-family: inherit;
+    line-height: 1.45;
+  }}
+  .cmd-label {{
+    font-size: 0.8rem;
+    font-weight: 750;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }}
 
   .toast {{
     position: fixed;
@@ -687,28 +768,33 @@ def render_html(ctx: dict[str, Any]) -> str:
       <div class="topbar-sub">{model} ({mloc}) · Project {proj} · Runtime {eng} (rev {rev}) · Updated {e(ctx['generated_at'])}</div>
     </div>
     <div class="top-actions">
-      <a class="jump-link" href="#sec-agent">2. Agent &amp; Prompts</a>
-      <a class="jump-link" href="#sec-sim">3. Simulation</a>
-      <a class="jump-link" href="#sec-obs">4. Observability</a>
-      <a class="jump-link" href="#sec-next">5. Next &amp; Warmup</a>
+      <a class="jump-link" href="#sec-flow">Context</a>
+      <a class="jump-link" href="#sec-agent">Prereq: Agent</a>
+      <a class="jump-link jump-link-demo" href="#sec-sim">Demo 1: Simulation</a>
+      <a class="jump-link jump-link-demo" href="#sec-obs">Demo 2: Observability</a>
+      <a class="jump-link" href="#sec-next">Next / Prep</a>
       <button class="btn btn-sm" type="button" id="themeToggle">☾ Dark</button>
     </div>
   </header>
 
-  <!-- ==================== 1. LANDING: 4-BOX FLOW DIAGRAM ==================== -->
+  <!-- ==================== CONTEXT: 4-BOX FLOW DIAGRAM ==================== -->
   <section id="sec-flow">
+    <div class="sec-head">
+      <h2><span class="sec-badge sec-badge-muted">CONTEXT</span>End-to-End Demo Flow</h2>
+      <span class="sec-meta">Prereqs above · Live demo starts at Demo 1 below</span>
+    </div>
     <div class="flow-board">
-      <div class="flow-row" aria-label="4-step AgentOps lifecycle">
+      <div class="flow-row" aria-label="End-to-end AgentOps flow">
         <a class="flow-box" href="#sec-agent">
-          <div class="flow-step">Step 1 · Author</div>
+          <div class="flow-step" style="color:var(--muted)">PREREQ · AUTHOR</div>
           <div class="flow-title">Simple Shopping Agent + Skill PR (stage → prod)</div>
           <div class="flow-desc">Northstar Returns on <code>{model}</code>, 3 tools, 4 return rules. Policy/Skill edit opens a PR.</div>
         </a>
         <div class="flow-arrow" aria-hidden="true">
           <svg width="24" height="20" viewBox="0 0 24 20"><line x1="1" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="2.5"/><polygon points="15,4 23,10 15,16" fill="currentColor"/></svg>
         </div>
-        <a class="flow-box" href="#sec-sim">
-          <div class="flow-step">Step 2 · CI Gate</div>
+        <a class="flow-box" href="#sec-sim" style="border-color:var(--blue)">
+          <div class="flow-step">DEMO 1 · CI GATE</div>
           <div class="flow-title">CI: Agent Simulation Gate</div>
           <div class="flow-desc">12 synthetic shoppers + adaptive rubrics + Failure Clusters block PR #1 ({weak_ts_pct}) &amp; pass PR #2 ({fixed_ts_pct}).</div>
         </a>
@@ -716,15 +802,15 @@ def render_html(ctx: dict[str, Any]) -> str:
           <svg width="24" height="20" viewBox="0 0 24 20"><line x1="1" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="2.5"/><polygon points="15,4 23,10 15,16" fill="currentColor"/></svg>
         </div>
         <a class="flow-box" href="#sec-next">
-          <div class="flow-step">Step 3 · CD Deploy</div>
+          <div class="flow-step" style="color:var(--muted)">CD · DEPLOY</div>
           <div class="flow-title">CD: Container Deploy → Agent Runtime</div>
           <div class="flow-desc">Managed Vertex AI Agent Runtime (<code>rev {rev}</code>) with SPIFFE Agent Identity &amp; zero-PII OTel traces.</div>
         </a>
         <div class="flow-arrow" aria-hidden="true">
           <svg width="24" height="20" viewBox="0 0 24 20"><line x1="1" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="2.5"/><polygon points="15,4 23,10 15,16" fill="currentColor"/></svg>
         </div>
-        <a class="flow-box" href="#sec-obs">
-          <div class="flow-step">Step 4 · Operate</div>
+        <a class="flow-box" href="#sec-obs" style="border-color:var(--blue)">
+          <div class="flow-step">DEMO 2 · OPERATE</div>
           <div class="flow-title">Live Console: Observability, Rollback &amp; Iteration</div>
           <div class="flow-desc">Dashboard, Traces, Topology (<code>&lt;1h</code>), Online Monitor + Alert, revision rollback, feed drift back to CI.</div>
         </a>
@@ -743,11 +829,11 @@ def render_html(ctx: dict[str, Any]) -> str:
     </div>
   </section>
 
-  <!-- ==================== 2. THE SIMPLE SHOPPING AGENT ==================== -->
+  <!-- ==================== PREREQ: THE SIMPLE SHOPPING AGENT ==================== -->
   <section id="sec-agent">
     <div class="sec-head">
-      <h2><span class="sec-num">2</span>The Simple Shopping Agent (10-Second Context)</h2>
-      <span class="sec-meta">northstar-retail-returns · {model} · Google ADK</span>
+      <h2><span class="sec-badge sec-badge-muted">PREREQ</span>The Simple Shopping Agent &amp; Policy Change</h2>
+      <span class="sec-meta">10-second context · northstar-retail-returns · {model}</span>
     </div>
 
     <div class="grid-2" style="margin-bottom:0.9rem">
@@ -801,11 +887,41 @@ def render_html(ctx: dict[str, Any]) -> str:
     </div>
   </section>
 
-  <!-- ==================== 3. CONSOLE CLICK GUIDE #1: SIMULATION ==================== -->
+  <div class="demo-divider" role="separator" aria-label="Live demo starts here">
+    <span class="demo-divider-label">▼ Live Demo Starts Here ▼</span>
+  </div>
+
+  <!-- ==================== DEMO 1: AGENT SIMULATION CONSOLE ==================== -->
   <section id="sec-sim">
     <div class="sec-head">
-      <h2><span class="sec-num">3</span>Console Click Guide #1 — Agent Simulation (Pre-Populated)</h2>
+      <h2><span class="sec-badge sec-badge-demo">DEMO 1</span>Agent Simulation Console (Pre-Populated)</h2>
       <span class="sec-meta">location="global" · 12 synthetic shoppers · max 5 turns</span>
+    </div>
+
+    <div class="card card-tint" style="margin-bottom:0.95rem">
+      <h3 style="margin-bottom:0.55rem">Simulate a Sample PR (Exact Commands)</h3>
+
+      <div class="cmd-label">1. Show the sample PR diff <span class="tag tag-blue">weak → fixed</span></div>
+      <div class="cmd-multi">
+        <pre id="cmdPrDiff">{e(cmd_pr_diff)}</pre>
+        <button class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border-color:#475569;flex-shrink:0" type="button" data-copy-id="cmdPrDiff">Copy</button>
+      </div>
+
+      <div class="cmd-label">2. Simulate PR #1 <span class="tag tag-red">Weak policy — FAILS gate, exit 1</span></div>
+      <div class="cmd-multi">
+        <pre id="cmdSimWeak">{e(cmd_sim_weak)}</pre>
+        <button class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border-color:#475569;flex-shrink:0" type="button" data-copy-id="cmdSimWeak">Copy</button>
+      </div>
+
+      <div class="cmd-label">3. Simulate PR #2 <span class="tag tag-green">Fixed policy — PASSES gate, exit 0</span></div>
+      <div class="cmd-multi" style="margin-bottom:0.55rem">
+        <pre id="cmdSimFixed">{e(cmd_sim_fixed)}</pre>
+        <button class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border-color:#475569;flex-shrink:0" type="button" data-copy-id="cmdSimFixed">Copy</button>
+      </div>
+
+      <p class="muted" style="margin:0;font-size:0.8rem;font-style:italic">
+        Run (or show) this to trigger CI on the PR — since full 12-persona simulation takes ~3–5 min, pivot straight to the pre-populated Console results below.
+      </p>
     </div>
 
     <div class="grid-3">
@@ -878,10 +994,10 @@ def render_html(ctx: dict[str, Any]) -> str:
     </div>
   </section>
 
-  <!-- ==================== 4. CONSOLE CLICK GUIDE #2: OBSERVABILITY ==================== -->
+  <!-- ==================== DEMO 2: OBSERVABILITY, ROLLBACK & ITERATION ==================== -->
   <section id="sec-obs">
     <div class="sec-head">
-      <h2><span class="sec-num">4</span>Console Click Guide #2 — Observability, Rollback &amp; Iteration (Pre-Populated)</h2>
+      <h2><span class="sec-badge sec-badge-demo">DEMO 2</span>Agent Observability, Rollback &amp; Iteration (Pre-Populated)</h2>
       <span class="sec-meta">{ctx['total_traces']} rev-{rev} traces · {ctx['model_calls']} {model} calls · {ctx['prompt_leaks']} PII span leaks</span>
     </div>
 
@@ -966,10 +1082,10 @@ def render_html(ctx: dict[str, Any]) -> str:
     </div>
   </section>
 
-  <!-- ==================== 5. NEXT STEP & PRE-SHOW WARMUP ==================== -->
+  <!-- ==================== NEXT / PREP: CONTAINER CI/CD & T-15M WARMUP ==================== -->
   <section id="sec-next" style="margin-bottom:0">
     <div class="sec-head">
-      <h2><span class="sec-num">5</span>Next Step (<code>stage</code> → <code>prod</code> Container CI/CD) &amp; Pre-Show Warmup</h2>
+      <h2><span class="sec-badge sec-badge-muted">NEXT / PREP</span><code>stage</code> → <code>prod</code> Container CI/CD &amp; T-15m Warmup</h2>
       <span class="sec-meta">Upcoming automation + 15-min pre-stage command</span>
     </div>
 
