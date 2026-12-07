@@ -1,0 +1,148 @@
+# Northstar Retail AgentOps Demo — Dry Run Notes & Verification Report
+
+> **Executed:** 2026-12-06 (UTC) | **Target Project:** `sandbox-401718` (`757654702990`) | **Plan:** [`05 — Argolis Demo Build Plan (plan.md)`](../05%20—%20Argolis%20Demo%20Build%20Plan%20(plan.md))
+> **Scope:** Full Argolis GCP build, CI Agent Simulation Gate, Pre-Populated Cloud Console Simulation Runs (`FAIL` & `PASS`), Agent Runtime Deployment (`AGENT_IDENTITY`), Agent Registry & Topology, Live Observability Traffic, v1beta1 Online Monitor, Cloud Monitoring Quality Drift Alert, and Automated Pre-Flight Gate (`scripts/verify_demo_ready.py`).
+> **Deferred (out of scope for this pass):** Sections 4.2 & 5.4 (GitHub WIF, GitHub Actions workflows, and pre-staged GitHub PRs #1 & #2).
+> **Final Gate Result:** **`10 PASS, 0 FAIL, 1 SKIP`** (`uv run python scripts/verify_demo_ready.py`, exit code `0`, verified `2026-12-06T21:58:23Z`).
+
+---
+
+## 1. Environment & Resolved Resource Inventory
+
+All environment exports are recorded in `/home/jupyter/@ME/agentops-sim/.env.demo` (gitignored).
+
+| Resource | Resolved Value |
+|---|---|
+| **GCP Project ID / Number** | `sandbox-401718` / `757654702990` |
+| **Runtime & Observability Region** | `us-central1` |
+| **Evaluation & Loss Analysis Region** | `global` |
+| **Model (`MODEL_NAME`)** | `gemini-2.5-flash` |
+| **GCS Bucket (`DEMO_BUCKET`)** | `gs://sandbox-401718-agentops-demo` (`US-CENTRAL1`, UBLA enabled) |
+| **Agent Display Name / ADK Root Agent** | `northstar-retail-returns` / `retail_returns_assistant` |
+| **Agent Runtime (`AGENT_RUNTIME_NAME`)** | `projects/757654702990/locations/us-central1/reasoningEngines/2305525525231173632` |
+| **Engine ID (`ENGINE_ID`)** | `2305525525231173632` (active revision: `runtimeRevisions/2`, updated `2026-12-06T21:54:14Z`) |
+| **Agent Identity (`AGENT_EFFECTIVE_IDENTITY`)** | `agents.global.org-630626956938.system.id.goog/resources/aiplatform/projects/757654702990/locations/us-central1/reasoningEngines/2305525525231173632` |
+| **Agent Registry Resource (`AGENT_REGISTRY_NAME`)** | `projects/sandbox-401718/locations/us-central1/agents/agentregistry-00000000-0000-0000-eafb-0935f37a4489` |
+| **Agent Registry URN (`AGENT_REGISTRY_URN`)** | `urn:agent:projects-757654702990:projects:757654702990:locations:us-central1:aiplatform:reasoningEngines:2305525525231173632` |
+| **Online Monitor (`ONLINE_MONITOR_NAME`)** | `projects/757654702990/locations/us-central1/onlineEvaluators/996808445648699392` (`state=ACTIVE`) |
+| **Quality Drift Alert (`ALERT_POLICY_NAME`)** | `projects/sandbox-401718/alertPolicies/1199465423024850191` (`enabled=True`) |
+| **Simulation PR #1 (FAIL — weak policy)** | Experiment: `projects/757654702990/locations/global/evaluationExperiments/5833428154839990272`<br>Run: `projects/757654702990/locations/global/evaluationRuns/3733739177787785216` (`SUCCEEDED`)<br>EvalSet Snapshot: `projects/757654702990/locations/global/evaluationSets/1280719940126507008` |
+| **Simulation PR #2 (PASS — fixed policy)** | Experiment: `projects/757654702990/locations/global/evaluationExperiments/2777735807669108736`<br>Run: `projects/757654702990/locations/global/evaluationRuns/8345425196215173120` (`SUCCEEDED`)<br>EvalSet Snapshot: `projects/757654702990/locations/global/evaluationSets/3773462333876076544` |
+| **Verified Tooling & SDK Versions** | `agents-cli 1.17.0`, `uv 0.12.1`, Python `3.12.13` (venv), `gcloud 573.0.0`, `google-adk 2.15.1`, `google-cloud-agentplatform 2.10.0`, `google-cloud-aiplatform 2.10.0`, `google-genai 2.34.0`, `google-cloud-monitoring 2.32.0`, `google-cloud-storage 3.17.2`, `pytest 9.2.0` |
+
+---
+
+## 2. Direct Cloud Console Deep Links (Pre-Stage Browser Tabs)
+
+### (a) Persisted Agent Simulation Runs (`PR #1 FAIL` & `PR #2 PASS`)
+- **Evaluations List (`global`):**
+  `https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global?project=sandbox-401718`
+- **PR #1 (`FAIL — weak policy`) · Pre-Launch Simulation** (`task_success=0.244`, `tool_use=0.703`, 4–5 Failure Clusters):
+  `https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/5833428154839990272?project=sandbox-401718`
+- **PR #2 (`PASS — fixed policy`) · Pre-Launch Simulation** (`task_success=0.979`, `tool_use=0.865`, clusters cleared):
+  `https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/2777735807669108736?project=sandbox-401718`
+
+### (b) Agent Observability Dashboard (`Overview / Models / Tools / Usage / Evaluation`)
+- **Runtime Dashboard (`northstar-retail-returns`, `ENGINE_ID=2305525525231173632`):**
+  `https://console.cloud.google.com/vertex-ai/agents/agent-engines/locations/us-central1/agent-engines/2305525525231173632/dashboard?project=sandbox-401718`
+- **Runtime Overview (canonical URL emitted by `agents-cli` v1.17.0):**
+  `https://console.cloud.google.com/vertex-ai/agents/agent-engines/locations/us-central1/agent-engines/2305525525231173632?project=sandbox-401718`
+
+### (c) Traces & Topology
+- **Cloud Trace Explorer (filtered to `service.name="2305525525231173632"`):**
+  `https://console.cloud.google.com/traces/explorer;query=service.name%3D%222305525525231173632%22?project=sandbox-401718`
+- **Agent Registry Entry (`northstar-retail-returns` — URN, Identity, Framework, Topology tab):**
+  `https://console.cloud.google.com/agent-registry/agents/us-central1/agentregistry-00000000-0000-0000-eafb-0935f37a4489?project=sandbox-401718`
+- **Agent Platform Topology Graph (last-1-hour edges):**
+  `https://console.cloud.google.com/agent-platform/topology?project=sandbox-401718`
+
+### (d) Online Monitor & Quality Drift Alert Policy
+- **Online Monitors (`northstar-returns-live-monitor`, ID `996808445648699392`):**
+  `https://console.cloud.google.com/agent-platform/agent-evaluation/online-monitors?project=sandbox-401718`
+- **Cloud Monitoring Alerting Policy (`Northstar Returns — Online Quality Drift (< 0.80)`, ID `1199465423024850191`):**
+  `https://console.cloud.google.com/monitoring/alerting/policies/1199465423024850191?project=sandbox-401718`
+
+### Tier-2 Offline Fallback HTML Reports (Local)
+- `retail-returns-assistant/artifacts/ci_eval_report_weak.html` (custom self-contained FAIL summary)
+- `retail-returns-assistant/artifacts/ci_eval_report_fixed.html` (custom self-contained PASS summary)
+- `retail-returns-assistant/artifacts/fallback/sdk_eval_result_weak.html` & `sdk_loss_clusters_weak.html` (native SDK visualizations)
+- `retail-returns-assistant/artifacts/fallback/sdk_eval_result_fixed.html` & `sdk_loss_clusters_fixed.html` (native SDK visualizations)
+
+---
+
+## 3. Section 6.3 Verification Gate Results (`scripts/verify_demo_ready.py`)
+
+Executed `uv run python scripts/verify_demo_ready.py` at `2026-12-06T21:58:23Z` after updating Runtime to `runtimeRevisions/2` and running a fresh warmup burst:
+
+| # | Assertion | Status | Verified Result |
+|---|---|---|---|
+| 1 | Unit tests pass (`tests/test_tools.py`) | **PASS** | `26 passed in 1.19s` (exit `0`). All 3 tools, `ORD-1001..1005`, `ORD-9999` / `SKU-ERR-500` error triggers, policy-agnostic `process_return`, `build_agent("weak"\|"fixed")`, billing label callback, and eval assets verified. |
+| 2 | CI gate **FAILS** on `weak` prompt | **PASS** | `exit_code=1`; `multi_turn_task_success_v1=0.392` (`< 0.65`, 0% pass, 0 errors); `multi_turn_tool_use_quality_v1=0.731` (`< 0.85`); **5 Failure Clusters** in `location="global"`: `Instruction Following / Constraint Violation` (12), `Hallucination / Hallucination of Missing Information` (6), `Instruction Following / Incomplete Execution` (2), `Tool Output Handling / Incorrect Tool Output Processing` (1), `Tool Calling / Incorrect Tool Selection` (1). |
+| 3 | CI gate **PASSES** on `fixed` prompt | **PASS** | `exit_code=0`; `multi_turn_task_success_v1=0.926` (`>= 0.80`, 0 errors); `multi_turn_tool_use_quality_v1=0.868` (`>= 0.85`, 0 errors); `0` failure clusters. |
+| 4 | Both Console Simulation runs persisted | **PASS** | Both `state == SUCCEEDED`, 12/12 items, tagged `vertex-ai-evaluation-agent-engine-id=2305525525231173632`.<br>• **FAIL (`3733739177787785216`):** `task_success/AVERAGE=0.244`, `tool_use/AVERAGE=0.703`, `lossAnalysisConfig` persisted, **4 server-side Failure Clusters** verified on persisted `evaluationSetSnapshot` (`1280719940126507008`) via `:generateLossClusters` (`Constraint Violation` 12, `Hallucination of Missing Information` 5, `Incorrect Tool Output Processing` 3, `Incorrect Tool Selection` 1).<br>• **PASS (`8345425196215173120`):** `task_success/AVERAGE=0.979`, `tool_use/AVERAGE=0.865`, 0 clusters. |
+| 5 | Agent Runtime deployed & telemetry clean | **PASS** | `northstar-retail-returns` active (`runtimeRevisions/2`, `IdentityType.AGENT_IDENTITY`). Verified exact env vars: `GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true`, `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental`, `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=EVENT_ONLY`, `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false`, `MODEL_NAME=gemini-2.5-flash`, `AGENT_PROMPT_VARIANT=fixed`. |
+| 6 | Auto-registered in Agent Registry | **PASS** | Verified via `gcloud alpha agent-registry agents list --location=us-central1`: `northstar-retail-returns` (`google-adk`) present with URN `urn:agent:projects-757654702990:projects:757654702990:locations:us-central1:aiplatform:reasoningEngines:2305525525231173632`. |
+| 7 | Traces & Span attributes valid | **PASS** | 29 fresh traces in last 60m (from 12-session warmup after revision 2; 62 traces in initial 25-session batch), 12 unique `gen_ai.conversation.id`, `gen_ai.agent.name=retail_returns_assistant`, root span `invoke_workflow retail_returns_assistant`, 9 `RuntimeError` error spans (`ORD-9999`), **0** prompt/response payload attributes leaked on spans (`newest_span_time=2026-12-06T21:55:13Z`). |
+| 8 | Online Monitor `ACTIVE` & scoring | **PASS** | Monitor `996808445648699392` `state=ACTIVE` (`100%` sampling, `maxEvaluatedSamplesPerRun=25`). **4 live datapoints** written to `aiplatform.googleapis.com/online_evaluator/scores` (`DELTA`/`DISTRIBUTION`, 0–100 scale, `resource.type=aiplatform.googleapis.com/OnlineEvaluator`) across `final_response_quality_v1`, `tool_use_quality_v1`, and `safety_v1` (latest `2026-12-06T20:55:01Z`; revision 2 traces will score on next 10-min cycle). |
+| 9 | Quality Alert policy active | **PASS** | Policy `1199465423024850191` (`Northstar Returns — Online Quality Drift (< 0.80)`) `enabled=True`, `ALIGN_PERCENTILE_50`, `thresholdValue=80.0`, `evaluation_metric_name="final_response_quality_v1"` cross-verified against live #8 time series. |
+| 10 | Topology edges populated (<1h) | **PASS** | Agent Registry node registered + Cloud Asset indexes `ReasoningEngine` + `apptopology.googleapis.com/v1/.../domains` HTTP 200 (`DEVOPS`, `SECURITY`, `SRE`) + 29 traces in strict last-60-minute window carrying all 4 directed edges: `retail_returns_assistant -> model:gemini-2.5-flash` and `retail_returns_assistant -> tool:{lookup_order, check_inventory, process_return}`. |
+| 11 | Pre-staged GitHub PRs ready | **SKIP** | Deferred (`--skip-github=True`; Sections 4.2 & 5.4 out of scope for today's pass). |
+
+---
+
+## 4. `[verify in dry run]` Findings & Workarounds Log
+
+Every `[verify in dry run]` item from Sections 2–6 of `plan.md` was empirically tested against `sandbox-401718`:
+
+| Plan Ref | Item | Empirical Finding | Action / Workaround Applied |
+|---|---|---|---|
+| **§2.1** | `MODEL_NAME`: `gemini-3.5-flash` vs `gemini-2.5-flash` | Direct Vertex `generateContent` probe: `gemini-3.5-flash` returned **HTTP 404** in `us-central1` (HTTP 200 in `global` only). `gemini-2.5-flash` returned **HTTP 200** in both `us-central1` and `global`. | Selected `MODEL_NAME="gemini-2.5-flash"` for regional Runtime + local ADK compatibility. |
+| **§2.2 / §2.3** | APIs, Operator IAM, Runtime Agent Identity & AI Platform P4SA | All 14 Section 2.2 APIs enabled cleanly (`cloudasset.googleapis.com` newly enabled). Granted 5 missing operator roles to compute SA; granted `roles/aiplatform.user`, `roles/telemetry.tracesWriter`, `roles/logging.logWriter`, `roles/monitoring.metricWriter` to the Agent Identity SPIFFE principal; granted `roles/storage.objectAdmin` to P4SA `service-757654702990@gcp-sa-aiplatform.iam.gserviceaccount.com` on `gs://sandbox-401718-agentops-demo`. | Zero GCS permission errors on `create_evaluation_run` and zero P4SA errors on Online Monitor's first 10-min cycle. |
+| **§2.4 / §5.2** | ADK ≥2.13 (`2.15.1`) OTel Semconv v2 vs Online Monitor `semconvVersion: "1.39.0"` | ADK `2.15.1` emits root span `invoke_workflow retail_returns_assistant` with child spans `invoke_agent`, `generate_content gemini-2.5-flash`, `execute_tool <tool>`, and `0` prompt/response content attributes on spans (`ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false`); inference details flow via `EVENT_ONLY` logs. Online Monitor matched ADK `2.15.1` traces **natively on its very first 10-min cycle** (25 samples / 75 `gen_ai.evaluation.result` logs; server normalized `openTelemetry: {}`). | **`ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN="otel_semconv_1_36"` is NOT needed.** Kept native Semconv v2 enabled. |
+| **§3.1** | `agents-cli` scaffolding flags & `google-cloud-agentplatform` extras | Pre-installed `agents-cli` was `1.3.1`; upgraded via `uv tool upgrade google-agents-cli` to **`1.17.0`**. `-a adk_python -d agent_runtime` are valid defaults (`--region` defaults to `us-east1`, so pass `--region us-central1`). `google-cloud-agentplatform==2.10.0` has **no `[runtimes]` extra** (valid extras include `agent-engines`, `adk`, `evaluation`). Also `types.AgentInfo` is `None` (must use `types.evals.AgentInfo.load_from_agent`), and `AdkApp` requires explicit `app_name="retail_returns_assistant"` to avoid falling back to numeric `GOOGLE_CLOUD_AGENT_ENGINE_ID`. | Pinned `google-cloud-agentplatform[agent-engines,adk,evaluation]>=2.2.0` + `google-cloud-aiplatform[adk,evaluation]>=2.2.0` in `pyproject.toml`, and `google-cloud-agentplatform[agent-engines,adk]>=2.2.0` in `deployment/deploy_runtime.py`. |
+| **§4.1 / §6.1** | `location="global"` for `generate_loss_clusters` & `create_evaluation_run` | Worked cleanly end-to-end with `allow_cross_region_model=True` and zero GCS P4SA errors. | Used `location="global"` in both `run_ci_simulation.py` and `prepopulate_simulation.py`. |
+| **§4.1 (New)** | ADK `2.15.1` empty-content events (`400 INVALID_ARGUMENT`) | `google-adk==2.15.1` + `gemini-2.5-flash` emits intermediate events with `content=None`; `agentplatform==2.10.0` copies them into `agent_data.turns[i].events`, causing Eval Service `400 INVALID_ARGUMENT: events[j].content Required field is not set`. | Added `sanitize_traces_dataset()` in `scripts/run_ci_simulation.py` (pruned 15–29 empty events per 12-case run -> `0` eval errors). |
+| **§4.1 (New)** | Adaptive-rubric self-grading on `weak_instruction.txt` | `MULTI_TURN_TASK_SUCCESS` and `MULTI_TURN_TOOL_USE_QUALITY` generate rubrics from `agent_data.agents[id].instruction` & tool declarations. Grading `weak` traces with its own buggy prompt scored `0.931/0.986` despite violating 9/12 business policies. | Added `apply_canonical_policy_spec()` in `scripts/run_ci_simulation.py` to attach Northstar's canonical policy spec + `process_return` preconditions **after** `run_inference` (evaluation time only), keeping `weak_instruction.txt` 100% verbatim. Also clarified Policies #1 & #4 in `fixed_instruction.txt` and 4 scenario prompts (`S05`, `S07`, `S09`, `S11`) so static rubric generation reflects order facts accurately. |
+| **§6.1 / §6.3 #4** | `v1beta1` `GET evaluationRuns/{id}` schema & Console URL | 1) Polling transits undocumented state `GENERATING_LOSS_CLUSTERS` -> `SUCCEEDED` (harmless SDK `UserWarning`).<br>2) `GET evaluationRuns/{id}` persists `evaluationConfig.lossAnalysisConfig` but omits `evaluationResults.lossAnalysisResults` in REST responses.<br>3) `evaluation_item_results` is an `EvaluationResult` (`.eval_case_results` is the list) and `list_evaluation_experiments()` returns `ListEvaluationExperimentsResponse` (`.evaluation_experiments`).<br>4) Console experiment URLs follow `https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/<EXP_ID>?project=sandbox-401718`. | Updated `scripts/verify_demo_ready.py` to verify `evaluationConfig.lossAnalysisConfig` AND independently verify server-side Failure Clusters via `:generateLossClusters` on the persisted `evaluationSetSnapshot`. *(Pre-talk visual check: open both Experiment URLs in Chrome on T-1 day to confirm the Failure Clusters tab renders cleanly; Tier-2 HTML fallbacks are saved under `artifacts/fallback/`.)* |
+| **§6.1** | Path B (`--server-side`) & Console Simulation Agent Picker | Implemented Path B (`scripts/prepopulate_simulation.py --server-side`); used Path A (default) for pre-populated FAIL/PASS runs so `weak_instruction.txt` never touches the deployed Runtime. `northstar-retail-returns` is auto-registered in Agent Registry (`google-adk`). | Confirm `northstar-retail-returns` appears in the Console **New evaluation › Simulate sessions** agent picker during T-1 browser click-through if live UI creation is ever needed. |
+| **§5.3 (CRITICAL)** | `online_evaluator/scores` metric labels, scale & `DISTRIBUTION` aligner | Live Cloud Monitoring inspection proved:<br>1) `metricKind=DELTA`, `valueType=DISTRIBUTION`, `resource.type="aiplatform.googleapis.com/OnlineEvaluator"`.<br>2) **Scale is `0–100`** (`linearBuckets: numFiniteBuckets=101, width=1`), NOT `0–1` (`final_response_quality_v1` mean `59.90` / `44.44`, `tool_use_quality_v1` mean `79.84`, `safety_v1` mean `92.00`).<br>3) **`ALIGN_MEAN` is rejected** with `HTTP 400 INVALID_ARGUMENT`; **`ALIGN_PERCENTILE_50`** works.<br>4) Labels: `evaluation_metric_name="final_response_quality_v1"` (retains `_v1`), `agent_resource_name="projects/sandbox-401718/locations/us-central1/reasoningEngines/2305525525231173632"` (uses **project ID**), `runtime_revision_id="1"`. | Finalized `observability/quality_alert.yaml` with `resource.type="aiplatform.googleapis.com/OnlineEvaluator"`, `ALIGN_PERCENTILE_50`, and `thresholdValue: 80` (= `0.80` on 0–100 scale). Created enabled policy `1199465423024850191`. |
+| **§6.3 #6** | `gcloud agent-registry` CLI availability (`gcloud 573.0.0`) | `gcloud agent-registry`, `gcloud beta agent-registry`, and `gcloud preview agent-registry` return `Invalid choice`. Only **`gcloud alpha agent-registry`** is shipped. | `scripts/verify_demo_ready.py` uses `gcloud alpha agent-registry agents list --location=us-central1 --project=sandbox-401718 --format=json`. |
+| **§6.3 #10** | Topology backing APIs & last-1-hour edges | `apptopology.googleapis.com/v1/projects/sandbox-401718/locations/global/domains` returns HTTP 200 (`DEVOPS`, `SECURITY`, `SRE`); Cloud Asset indexes the `ReasoningEngine`; Agent Registry binds `RuntimeReference`; Cloud Trace spans in the strict last 60m show all 4 edges (`gemini-2.5-flash`, `lookup_order`, `check_inventory`, `process_return`). | Verified programmatically in Assertion #10; visual check in Chrome on Dec 8 after T-15m warmup. |
+
+---
+
+## 5. Dec 8 Demo-Day Warmup Runbook (CRITICAL for Topology 1-Hour Window)
+
+Agent Topology **only renders edges from the last 1 hour of traces**, Cloud Monitoring metrics lag **3–7 minutes**, and Online Monitors evaluate on a **10-minute loop**. Run these two commands before walking on stage on **Dec 8**:
+
+```bash
+cd /home/jupyter/@ME/agentops-sim/retail-returns-assistant
+source /home/jupyter/@ME/agentops-sim/.env.demo
+
+# 1) T-45 min (10:45 AM PT) — warm Dashboard, Traces, Monitoring & >=2 Online Monitor cycles
+uv run python scripts/prepopulate_observability.py \
+  --runtime-name "${AGENT_RUNTIME_NAME}" \
+  --sessions 25 \
+  --concurrency 3
+
+# 2) T-15 min (11:15 AM PT) — guarantee Topology edges (<1h window) stay fresh through 12:00 PM PT
+uv run python scripts/prepopulate_observability.py \
+  --runtime-name "${AGENT_RUNTIME_NAME}" \
+  --sessions 10 \
+  --concurrency 3
+
+# 3) T-10 min — quick automated sanity check (~15s without re-running Loss Analysis LRO: pass --only 1,5,6,7,8,9,10)
+uv run python scripts/verify_demo_ready.py --only 1,5,6,7,8,9,10
+```
+
+*(Optional: add `--include-drift-burst` to step 1 if you want extra adversarial policy-edge traffic to keep the `final_response_quality_v1 < 80` Quality Drift alert freshly triggered.)*
+
+---
+
+## 6. Deferred Items (GitHub WIF & Actions — Sections 4.2 & 5.4)
+
+Skipped intentionally during this Argolis-only pass; complete when wiring the GitHub repository:
+1. Configure GitHub Workload Identity Federation (WIF) / CI Service Account (`roles/aiplatform.user`, `roles/storage.objectAdmin`, `roles/agentregistry.editor`, `roles/artifactregistry.writer`, `roles/cloudbuild.builds.builder`).
+2. Add `.github/workflows/ci_simulation_gate.yml` (Section 4.2) and `.github/workflows/cd_deploy_observe.yml` (Section 5.4).
+3. Pre-stage `demo/pr1-weak-policy` (PR #1 red CI check + bot comment with Console link) and `demo/pr2-fixed-policy` (PR #2 green CI check + bot comment).
+4. Re-run `uv run python scripts/verify_demo_ready.py --no-skip-github` to confirm **11/11 PASS**.

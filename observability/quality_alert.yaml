@@ -1,0 +1,25 @@
+# Cloud Monitoring Alert Policy — Online Evaluator Quality Drift (Section 5.3)
+# Verified in dry run:
+#   - metricKind=DELTA, valueType=DISTRIBUTION -> requires ALIGN_PERCENTILE_50 (ALIGN_MEAN returns HTTP 400)
+#   - linearBuckets 0..100 (width=1) -> thresholdValue: 80 represents 80% (0.80)
+#   - resource.type="aiplatform.googleapis.com/OnlineEvaluator"
+#   - metric.labels.evaluation_metric_name="final_response_quality_v1"
+#   - metric.labels.agent_resource_name uses project ID ("projects/${GCP_PROJECT_ID}/...")
+
+displayName: "Northstar Returns — Online Quality Drift (< 0.80)"
+conditions:
+  - displayName: "Online Evaluator p50 score below 80% (0.80)"
+    conditionThreshold:
+      filter: >-
+        metric.type="aiplatform.googleapis.com/online_evaluator/scores"
+        AND resource.type="aiplatform.googleapis.com/OnlineEvaluator"
+        AND metric.labels.agent_resource_name="projects/${GCP_PROJECT_ID}/locations/${GCP_REGION}/reasoningEngines/${ENGINE_ID}"
+        AND metric.labels.evaluation_metric_name="final_response_quality_v1"
+      comparison: COMPARISON_LT
+      thresholdValue: 80
+      duration: 600s
+      aggregations:
+        - alignmentPeriod: 600s
+          perSeriesAligner: ALIGN_PERCENTILE_50
+combiner: OR
+enabled: true

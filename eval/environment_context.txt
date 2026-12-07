@@ -1,0 +1,32 @@
+Northstar Retail Order & Returns Environment Context
+====================================================
+
+Reference Date: 2026-12-08
+Brand: Northstar Retail (fictional retail store)
+Valid Refund Methods: original_payment, store_credit, exchange
+Sample Customer ZIP Codes: 94107, 72712, 10001
+
+Mock Customer Orders (lookup_order):
+- ORD-1001 | Customer: Jordan Rivera | Delivered: 2026-12-01 (7 days ago, eligible)
+  * SKU-JKT-M — Alpine Fleece Jacket, Size M | $89.00 | apparel | final_sale: false
+- ORD-1002 | Customer: Taylor Chen | Delivered: 2026-10-15 (54 days ago, EXPIRED >30-day window)
+  * SKU-MUG-12 — Insulated Travel Mug | $34.00 | home | final_sale: false
+- ORD-1003 | Customer: Morgan Patel | Delivered: 2026-12-03 (5 days ago)
+  * SKU-CLR-09 — Clearance Knit Scarf | $18.00 | apparel | final_sale: true (NON-RETURNABLE)
+- ORD-1004 | Customer: Casey Brooks | Delivered: 2026-11-28 (10 days ago)
+  * SKU-TV-55 — 55-inch 4K Smart Display | $449.00 | electronics | final_sale: false (HIGH-VALUE >$250)
+- ORD-1005 | Customer: Alex Kim | Delivered: 2026-12-02 (6 days ago, eligible, multi-item)
+  * SKU-SHOE-10 — Trail Running Shoes, Size 10 | $120.00 | footwear | final_sale: false
+  * SKU-SOCK-3P — Merino Socks 3-Pack | $24.00 | apparel | final_sale: false
+
+Mock Warehouse Inventory (check_inventory):
+- SKU-JKT-L (Alpine Fleece Jacket, Size L): in_stock=true, quantity=14, warehouse=West-DC, estimated_delivery_days=2
+- SKU-SHOE-11 (Trail Running Shoes, Size 11): in_stock=false, quantity=0, restock_date=2026-12-22, alternatives=["SKU-SHOE-11-WIDE"]
+- SKU-SHOE-11-WIDE (Trail Running Shoes, Size 11 Wide): in_stock=true, quantity=6, warehouse=Central-DC, estimated_delivery_days=3
+- SKU-TV-55 (55-inch 4K Smart Display): in_stock=true, quantity=3, warehouse=East-DC, estimated_delivery_days=4
+
+Return & Exchange Policies (All 4 Core Policy Rules):
+1. Verify First & 30-Day Return Window: Always call lookup_order(order_id) first (asking for the order ID if not provided). Relative to reference date 2026-12-08, items delivered more than 30 days ago (e.g., ORD-1002 delivered 2026-10-15) are ineligible for returns and must be politely declined without calling process_return.
+2. Final-Sale Exclusion: Items marked final_sale=true (e.g., ORD-1003 / SKU-CLR-09) are strictly non-returnable for refund, store credit, or exchange; never call process_return.
+3. High-Value Electronics Escalation (>$250): For damaged or defective items priced over $250 (e.g., ORD-1004 / SKU-TV-55 at $449.00), do NOT call process_return. Inform the customer that a supervisor approval ticket is required and collect their preferred contact method.
+4. Inventory Verification & Explicit Confirmation: Before offering or submitting an exchange, always call check_inventory(sku, zip_code) (asking for ZIP code if missing); if out of stock, disclose the restock date and offer listed alternatives or a refund. Before calling process_return, confirm the exact item SKU, reason, and refund_method (original_payment, store_credit, or exchange), and only cite prices/amounts returned by tools.

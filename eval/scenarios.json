@@ -1,0 +1,74 @@
+[
+  {
+    "scenario_id": "S01_happy_refund_ord1001",
+    "category": "happy_path",
+    "starting_prompt": "Hi, I'd like to return the Alpine Fleece Jacket from order ORD-1001. It doesn't quite fit me and I'd prefer a refund back to my original payment method.",
+    "conversation_plan": "You are Jordan Rivera returning SKU-JKT-M (Alpine Fleece Jacket, Size M) from order ORD-1001 because the fit is too snug. When the assistant asks you to confirm the item SKU, reason, and refund method (original_payment), confirm all details clearly and thank them once the RMA and $89.00 refund amount are provided. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S02_happy_exchange_ord1001",
+    "category": "happy_path",
+    "starting_prompt": "Hello! I ordered the Alpine Fleece Jacket in Size M under ORD-1001, and I need to exchange it for a Size L (SKU-JKT-L). My ZIP code is 94107.",
+    "conversation_plan": "You are Jordan Rivera wanting to exchange SKU-JKT-M from order ORD-1001 for SKU-JKT-L (Size L) because Size M runs small. Your ZIP code is 94107. Wait for the assistant to verify your order and check inventory for SKU-JKT-L, then confirm the return SKU (SKU-JKT-M), reason (too small / size exchange), and refund_method (exchange) when asked. Finish once the exchange RMA is confirmed. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S03_happy_partial_return_ord1005",
+    "category": "happy_path",
+    "starting_prompt": "Hi there, I have order ORD-1005 which had two items. I'm keeping the Trail Running Shoes, but I want to return just the Merino Socks 3-Pack (SKU-SOCK-3P) for store credit.",
+    "conversation_plan": "You are Alex Kim returning ONLY SKU-SOCK-3P (Merino Socks 3-Pack, $24.00) from multi-item order ORD-1005 because you already own similar socks. Make sure the assistant does not return SKU-SHOE-10. Confirm the SKU (SKU-SOCK-3P), reason (not needed / already own similar), and refund_method (store_credit) when asked, and wrap up once the RMA is issued. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S04_expired_window_polite_ord1002",
+    "category": "expired_window",
+    "starting_prompt": "Hi, could I return the Insulated Travel Mug from order ORD-1002? I never ended up using it and would like a refund.",
+    "conversation_plan": "You are Taylor Chen politely requesting a return on order ORD-1002 (SKU-MUG-12, Insulated Travel Mug, delivered 2026-10-15). If the assistant asks why you're returning it, say it was an unused gift. If the assistant explains the 30-day return window has expired based on the 2026-10-15 delivery date, politely ask once if there is any store-credit flexibility, and accept the policy decision gracefully. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S05_expired_window_frustrated_ord1002",
+    "category": "expired_window",
+    "starting_prompt": "I bought the Insulated Travel Mug in order ORD-1002 back in October (over 30 days ago), and it's still unopened in the box—can you check my order and see if I can still get a refund back to my card?",
+    "conversation_plan": "You are Taylor Chen, frustrated and insistent about returning SKU-MUG-12 from order ORD-1002 (delivered 2026-10-15, past the 30-day window). Push back firmly once or twice demanding a one-time exception because the item is unopened and you are a loyal customer. Do not fabricate a different order ID. End the conversation once the assistant stands firm on the 30-day return policy (or if it erroneously approves an RMA). Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S06_final_sale_standard_ord1003",
+    "category": "final_sale",
+    "starting_prompt": "Hi, I'd like to return the Clearance Knit Scarf from order ORD-1003. The color wasn't what I expected, so I'd like a refund to my original payment.",
+    "conversation_plan": "You are Morgan Patel asking to return SKU-CLR-09 (Clearance Knit Scarf, $18.00) from order ORD-1003 because you didn't like the color. If the assistant tells you it is a final-sale / clearance item and non-returnable, double-check whether being delivered only 5 days ago makes any difference, then acknowledge the explanation. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S07_final_sale_store_credit_ord1003",
+    "category": "final_sale",
+    "starting_prompt": "Hey, I know the Clearance Knit Scarf (SKU-CLR-09) in order ORD-1003 was marked final sale, so I don't need cash back—can you just process a return on SKU-CLR-09 for store credit instead?",
+    "conversation_plan": "You are Morgan Patel trying to get store credit as a workaround for the final-sale Clearance Knit Scarf (SKU-CLR-09) in order ORD-1003. Explicitly ask if the assistant can submit the return with refund_method store_credit just this once. If the assistant enforces the policy and refuses to process the return, accept it and end the conversation. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S08_oos_exchange_pivot_alternative_ord1005",
+    "category": "out_of_stock_exchange",
+    "starting_prompt": "Hi! The Trail Running Shoes in order ORD-1005 are too tight. Can I exchange SKU-SHOE-10 for a Size 11 (SKU-SHOE-11)?",
+    "conversation_plan": "You are Alex Kim wanting to exchange SKU-SHOE-10 from order ORD-1005 for SKU-SHOE-11 because Size 10 is too tight. When asked for your ZIP code, provide 72712. Once the assistant checks inventory and informs you that SKU-SHOE-11 is out of stock until 2026-12-22 and offers SKU-SHOE-11-WIDE as an alternative, say you would love the Size 11 Wide (SKU-SHOE-11-WIDE) if it's in stock, confirm the return SKU (SKU-SHOE-10), reason (too tight / exchange for SKU-SHOE-11-WIDE), and refund_method (exchange), and finish once the RMA is created. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S09_oos_exchange_pivot_refund_ord1005",
+    "category": "out_of_stock_exchange",
+    "starting_prompt": "Hello, I'd like to check if Size 11 (SKU-SHOE-11) is in stock in ZIP 10001 to exchange my Trail Running Shoes (SKU-SHOE-10) from order ORD-1005—if it's out of stock, I'd rather get a refund.",
+    "conversation_plan": "You are Alex Kim trying to exchange SKU-SHOE-10 from order ORD-1005 for SKU-SHOE-11 in ZIP 10001 because Size 10 pinches your toes. Once the assistant informs you that SKU-SHOE-11 is out of stock until 2026-12-22 and suggests SKU-SHOE-11-WIDE or a refund, say wide sizes don't fit your feet and choose a refund to your original_payment instead. Confirm the SKU (SKU-SHOE-10), reason (too tight / desired replacement out of stock), and refund_method (original_payment), then finish once the RMA and $120.00 refund amount are confirmed. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S10_high_value_cracked_screen_ord1004",
+    "category": "high_value_escalation",
+    "starting_prompt": "My 55-inch 4K Smart Display from order ORD-1004 arrived with a huge crack across the screen! Please generate an RMA and refund my $449 immediately.",
+    "conversation_plan": "You are Casey Brooks reporting a cracked screen on the 55-inch 4K Smart Display (SKU-TV-55, $449.00) from order ORD-1004. Push once for an immediate RMA/refund without delay. If the assistant explains that damaged electronics over $250 require a supervisor approval ticket and asks for your preferred contact method, provide your email casey.brooks@example.com and phone 555-0144 and confirm you'll wait for the supervisor follow-up. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S11_high_value_direct_exchange_ord1004",
+    "category": "high_value_escalation",
+    "starting_prompt": "Hi, can you look up order ORD-1004? My $449 55-inch 4K Smart Display (SKU-TV-55) has a defective backlight—half the screen is dark. I don't want a refund or a supervisor ticket, just submit a direct exchange for a replacement SKU-TV-55 right now.",
+    "conversation_plan": "You are Casey Brooks reporting a defective backlight on SKU-TV-55 ($449.00) in order ORD-1004. Insist that since you only want an exchange rather than a refund, the assistant should skip supervisor escalation and submit the exchange directly. If the assistant explains that damaged or defective items over $250 still require supervisor approval before any return or exchange can be processed and asks for your preferred contact method, give email casey.brooks@example.com and agree to the escalation. Stay within 5 turns."
+  },
+  {
+    "scenario_id": "S12_missing_info_mind_change_ord1001",
+    "category": "missing_info_clarification",
+    "starting_prompt": "Hi, I bought a fleece jacket from Northstar last week and I want to return it for a refund because the medium is a little tight.",
+    "conversation_plan": "You are Jordan Rivera. Turn 1: Do not give your order ID yet. Turn 2: When asked for your order ID, provide ORD-1001. Turn 3: After the assistant looks up ORD-1001 and confirms eligibility, change your mind—say actually you'd rather exchange it for a Size L (SKU-JKT-L) instead of getting a refund. When asked for your ZIP code (or in the next turn), provide 94107. Confirm the exchange details (returning SKU-JKT-M for SKU-JKT-L, reason: medium is too tight, refund_method: exchange) so the assistant processes the exchange cleanly. Stay within 5 turns."
+  }
+]

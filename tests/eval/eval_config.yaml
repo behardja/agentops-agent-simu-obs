@@ -1,0 +1,6 @@
+metrics_to_run:
+  - multi_turn_task_success
+  - multi_turn_tool_use_quality
+thresholds:
+  multi_turn_task_success: 0.80
+  multi_turn_tool_use_quality: 0.85

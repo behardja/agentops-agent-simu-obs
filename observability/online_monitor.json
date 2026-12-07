@@ -1,0 +1,39 @@
+{
+  "displayName": "northstar-returns-live-monitor",
+  "agentResource": "projects/${GCP_PROJECT_ID}/locations/${GCP_REGION}/reasoningEngines/${ENGINE_ID}",
+  "cloudObservability": {
+    "openTelemetry": {
+      "semconvVersion": "1.39.0"
+    },
+    "traceScope": {}
+  },
+  "config": {
+    "randomSampling": {
+      "percentage": 100
+    },
+    "maxEvaluatedSamplesPerRun": 25
+  },
+  "metricSources": [
+    {
+      "metric": {
+        "predefinedMetricSpec": {
+          "metricSpecName": "final_response_quality_v1"
+        }
+      }
+    },
+    {
+      "metric": {
+        "predefinedMetricSpec": {
+          "metricSpecName": "tool_use_quality_v1"
+        }
+      }
+    },
+    {
+      "metric": {
+        "predefinedMetricSpec": {
+          "metricSpecName": "safety_v1"
+        }
+      }
+    }
+  ]
+}

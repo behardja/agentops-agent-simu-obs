@@ -1,0 +1,27 @@
+{
+  "suite_name": "northstar_retail_returns_simulation",
+  "eval_region": "global",
+  "max_turn": 5,
+  "metrics": [
+    {
+      "name": "multi_turn_task_success",
+      "rubric_metric": "MULTI_TURN_TASK_SUCCESS",
+      "versioned_name": "multi_turn_task_success_v1",
+      "threshold": 0.80,
+      "loss_analysis_enabled": true
+    },
+    {
+      "name": "multi_turn_tool_use_quality",
+      "rubric_metric": "MULTI_TURN_TOOL_USE_QUALITY",
+      "versioned_name": "multi_turn_tool_use_quality_v1",
+      "threshold": 0.85,
+      "loss_analysis_enabled": true
+    }
+  ],
+  "optional_metrics": [
+    {
+      "name": "multi_turn_trajectory_quality",
+      "note": "Optional diagnostic metric; Automatic Loss Analysis / Failure Clusters apply to multi_turn_task_success and multi_turn_tool_use_quality."
+    }
+  ]
+}
