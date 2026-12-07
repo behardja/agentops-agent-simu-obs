@@ -99,7 +99,9 @@ def main() -> None:
     region = os.environ.get("GCP_REGION", "us-central1")
     bucket = os.environ["DEMO_BUCKET"]
     display_name = args.display_name or os.getenv("AGENT_DISPLAY_NAME", "northstar-retail-returns")
-    model_name = os.getenv("MODEL_NAME", "gemini-2.5-flash")
+    model_name = os.getenv("MODEL_NAME", "gemini-4-hydrogen")
+    model_location = os.getenv("MODEL_LOCATION", "global")
+    os.environ.setdefault("MODEL_LOCATION", model_location)
     prompt_variant = args.prompt_variant or os.getenv("AGENT_PROMPT_VARIANT", "fixed")
     telemetry_schema_opt_in = (
         args.telemetry_schema_opt_in
@@ -129,6 +131,7 @@ def main() -> None:
         "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "EVENT_ONLY",
         "ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS": "false",
         "MODEL_NAME": model_name,
+        "MODEL_LOCATION": model_location,
         "AGENT_PROMPT_VARIANT": prompt_variant,
     }
     if telemetry_schema_opt_in:
@@ -181,6 +184,7 @@ def main() -> None:
         "region": region,
         "prompt_variant": prompt_variant,
         "model_name": model_name,
+        "model_location": model_location,
         "effective_identity": effective_identity,
         "env_vars": env_vars,
     }

@@ -869,12 +869,19 @@ def run_simulation_pipeline(
         variant=prompt_variant,
     )
 
+    model_name = getattr(agent.model, "model", str(agent.model))
+    model_location = (
+        (getattr(agent.model, "client_kwargs", None) or {}).get("location")
+        or os.environ.get("MODEL_LOCATION", "global")
+    )
+
     summary = {
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "project": project,
         "eval_region": "global",
         "prompt_variant": prompt_variant,
-        "model": str(agent.model),
+        "model": str(model_name),
+        "model_location": str(model_location),
         "display_name": display_name,
         "scenario_count": scenario_count,
         "max_turn": max_turn,

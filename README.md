@@ -4,7 +4,7 @@ End-to-end Google Cloud Agent Platform demo illustrating the **CI = Agent Simula
 
 ## Overview
 
-- **Agent (`app/`):** ADK 2.x `LlmAgent` (`gemini-2.5-flash`) with 3 deterministic mock tools (`lookup_order`, `check_inventory`, `process_return`) and a deliberate `weak` vs `fixed` prompt policy contrast (`app/prompts/`).
+- **Agent (`app/`):** ADK 2.x `LlmAgent` (`gemini-4-hydrogen` routed via the `global` endpoint with `Gemini(client_kwargs={"location": "global"})`) with 3 deterministic mock tools (`lookup_order`, `check_inventory`, `process_return`) and a deliberate `weak` vs `fixed` prompt policy contrast (`app/prompts/`).
 - **CI — Agent Simulation Gate (`scripts/run_ci_simulation.py`, `scripts/prepopulate_simulation.py`):** Evaluates 12 multi-turn customer personas (`eval/scenarios.json`, max 5 turns) via the `agentplatform` SDK (`run_inference`, `evaluate`, `generate_loss_clusters`, `create_evaluation_run`) with `MULTI_TURN_TASK_SUCCESS` (`>= 0.80`) and `MULTI_TURN_TOOL_USE_QUALITY` (`>= 0.85`) gates, Automatic Loss Analysis (Failure Clusters), and Cloud Console persistence.
 - **CD — Agent Runtime & Observability (`deployment/`, `observability/`, `scripts/`):** Deploys to Agent Runtime (`identity_type=AGENT_IDENTITY`) with OpenTelemetry GenAI instrumentation (`EVENT_ONLY`, `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false`), auto-registers in Agent Registry + Topology, configures a `v1beta1` Online Monitor (`final_response_quality_v1`, `tool_use_quality_v1`, `safety_v1`), creates a Cloud Monitoring Quality Drift Alert (`ALIGN_PERCENTILE_50` on `aiplatform.googleapis.com/online_evaluator/scores`), and warms multi-turn traffic (healthy, policy-edge, and deliberate `ORDER_SERVICE_503` / `INVENTORY_503` tool-error sessions).
 
@@ -76,7 +76,8 @@ export GOOGLE_CLOUD_LOCATION="${GCP_REGION}"
 export GOOGLE_GENAI_USE_ENTERPRISE="True"
 export DEMO_BUCKET="gs://${GCP_PROJECT_ID}-agentops-demo"
 export AGENT_DISPLAY_NAME="northstar-retail-returns"
-export MODEL_NAME="gemini-2.5-flash"
+export MODEL_NAME="gemini-4-hydrogen"
+export MODEL_LOCATION="global"
 ```
 
 ### 3. Run Local CI Simulation Gate (FAIL vs PASS)

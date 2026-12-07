@@ -93,6 +93,8 @@ def run_path_a(
         console_run = summary.get("console_run") or {}
         results["runs"][variant] = {
             "variant": variant,
+            "model": summary.get("model"),
+            "model_location": summary.get("model_location"),
             "display_name": label,
             "gate_passed": summary["passed"],
             "gate_checks": summary["gate_checks"],
@@ -379,6 +381,8 @@ def run_path_a_fast_submit(
 
         results["runs"][variant] = {
             "variant": variant,
+            "model": local_summary.get("model"),
+            "model_location": local_summary.get("model_location"),
             "display_name": info["display_name"],
             "gate_passed": local_summary.get("passed"),
             "gate_checks": local_summary.get("gate_checks"),

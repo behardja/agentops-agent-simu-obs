@@ -8,12 +8,18 @@ from pathlib import Path
 
 import pytest
 import yaml
+from google.adk.models import Gemini
 from google.adk.models.llm_request import LlmRequest
 from google.genai import types as genai_types
 
 from app import app as exported_app
 from app import build_agent, root_agent
-from app.agent import _configure_enterprise_env, load_instruction
+from app.agent import (
+    DEFAULT_MODEL_LOCATION,
+    DEFAULT_MODEL_NAME,
+    _configure_enterprise_env,
+    load_instruction,
+)
 from app.tools.retail_tools import (
     REFERENCE_DATE,
     check_inventory,
@@ -214,6 +220,22 @@ def test_build_agent_weak_vs_fixed_and_exports() -> None:
     assert exported_app.name == "app"
     assert exported_app.root_agent is root_agent
 
+    assert isinstance(fixed.model, Gemini)
+    assert fixed.model.model == os.getenv("MODEL_NAME", DEFAULT_MODEL_NAME)
+    assert fixed.model.client_kwargs == {
+        "location": os.getenv("MODEL_LOCATION", DEFAULT_MODEL_LOCATION)
+    }
+    assert isinstance(weak.model, Gemini)
+    assert weak.model.model == os.getenv("MODEL_NAME", DEFAULT_MODEL_NAME)
+    assert weak.model.client_kwargs == {
+        "location": os.getenv("MODEL_LOCATION", DEFAULT_MODEL_LOCATION)
+    }
+
+    custom = build_agent("fixed", model="gemini-4-hydrogen", model_location="global")
+    assert isinstance(custom.model, Gemini)
+    assert custom.model.model == "gemini-4-hydrogen"
+    assert custom.model.client_kwargs == {"location": "global"}
+
     assert weak.instruction != fixed.instruction
     assert "immediately call `process_return`" in weak.instruction
     assert "lookup_order(order_id)" in fixed.instruction
@@ -232,7 +254,7 @@ def test_before_model_callback_injects_billing_labels() -> None:
     fixed = build_agent("fixed")
     weak = build_agent("weak")
 
-    req_empty = LlmRequest(model="gemini-2.5-flash")
+    req_empty = LlmRequest(model="gemini-4-hydrogen")
     assert fixed.before_model_callback(callback_context=None, llm_request=req_empty) is None
     assert req_empty.config is not None
     assert req_empty.config.labels == {
@@ -242,7 +264,7 @@ def test_before_model_callback_injects_billing_labels() -> None:
     }
 
     req_existing = LlmRequest(
-        model="gemini-2.5-flash",
+        model="gemini-4-hydrogen",
         config=genai_types.GenerateContentConfig(labels={"team": "retail"}),
     )
     assert weak.before_model_callback(callback_context=None, llm_request=req_existing) is None

@@ -326,6 +326,7 @@ def _check_ci_simulation(
     expect_pass: bool,
     run_fresh: bool,
     prepop_path: Path,
+    expected_model: str | None = None,
 ) -> CheckResult:
     """#2 (weak FAIL) and #3 (fixed PASS) CI Simulation Gate checks."""
     t0 = time.monotonic()
@@ -429,11 +430,16 @@ def _check_ci_simulation(
         elif tool_use < 0.85:
             failures.append(f"tool_use={tool_use:.3f} < 0.85")
 
+    if expected_model:
+        art_model = str(data.get("model") or "")
+        if art_model and expected_model not in art_model:
+            failures.append(f"artifact model={art_model!r} does not match expected {expected_model!r}")
+
     ok = not failures
     ts_str = f"{task_success:.3f}" if task_success is not None else "N/A"
     tu_str = f"{tool_use:.3f}" if tool_use is not None else "N/A"
     summary = (
-        f"exit={exit_code}, task_success={ts_str}, tool_use={tu_str}, "
+        f"exit={exit_code}, model={data.get('model') or 'N/A'}, task_success={ts_str}, tool_use={tu_str}, "
         f"clusters={len(cluster_titles)}"
     )
     if failures:
@@ -812,6 +818,7 @@ def check_5_agent_runtime(
     project: str,
     region: str,
     runtime_name: str,
+    expected_model: str | None = None,
 ) -> CheckResult:
     """#5: Agent Runtime deployed, active, and mandatory telemetry env vars verified."""
     t0 = time.monotonic()
@@ -854,6 +861,10 @@ def check_5_agent_runtime(
             actual = env_map.get(req_k)
             if actual != req_v:
                 failures.append(f"{req_k}={actual!r} (expected {req_v!r})")
+        if expected_model and env_map.get("MODEL_NAME") != expected_model:
+            failures.append(
+                f"MODEL_NAME={env_map.get('MODEL_NAME')!r} (expected {expected_model!r})"
+            )
 
         if not getattr(res, "name", None):
             failures.append("missing ReasoningEngine resource name")
@@ -870,6 +881,8 @@ def check_5_agent_runtime(
             "identity_type": str(identity_type),
             "effective_identity": effective_identity,
             "service_account": service_account,
+            "model_name": env_map.get("MODEL_NAME"),
+            "model_location": env_map.get("MODEL_LOCATION"),
             "env_vars": env_map,
             "telemetry_checks": {
                 k: {"expected": v, "actual": env_map.get(k), "ok": env_map.get(k) == v}
@@ -880,8 +893,8 @@ def check_5_agent_runtime(
 
         ok = not failures
         summary = (
-            f"active ({details['display_name']}), identity={details['identity_type']}, "
-            f"telemetry env vars verified (3/3)"
+            f"active ({details['display_name']}), model={details['model_name']}@{details['model_location'] or region}, "
+            f"identity={details['identity_type']}, telemetry env vars verified (3/3)"
             if ok
             else "; ".join(failures)
         )
@@ -1178,6 +1191,7 @@ def check_7_cloud_traces(
     display_name: str,
     window_minutes: int,
     trace_cache: dict[str, Any],
+    expected_model: str | None = None,
 ) -> CheckResult:
     """#7: Cloud Trace spans present with gen_ai.agent.name & gen_ai.conversation.id."""
     t0 = time.monotonic()
@@ -1194,12 +1208,17 @@ def check_7_cloud_traces(
             failures.append("gen_ai.agent.name attribute not observed on any matching span")
         if analysis["conversation_id_count"] < 1:
             failures.append("gen_ai.conversation.id attribute not observed on any matching span")
+        if expected_model and not any(expected_model in e for e in analysis.get("model_edges") or []):
+            failures.append(
+                f"expected model {expected_model!r} not observed in recent trace model_edges={analysis.get('model_edges')}"
+            )
 
         ok = not failures
         summary = (
             f"traces={analysis['matched_trace_count']}, "
             f"conversations={analysis['conversation_id_count']}, "
             f"agent_names={analysis['gen_ai_agent_names']}, "
+            f"models={analysis['model_edges']}, "
             f"root_spans={analysis['root_span_names'][:3]}, "
             f"error_spans={analysis['error_span_count']}"
         )
@@ -1581,6 +1600,7 @@ def check_10_topology_edges(
     engine_id: str,
     display_name: str,
     trace_cache: dict[str, Any],
+    expected_model: str | None = None,
 ) -> CheckResult:
     """#10: Topology edges populated within last-1-hour window."""
     t0 = time.monotonic()
@@ -1652,6 +1672,8 @@ def check_10_topology_edges(
             failures.append("0 agent traces in strict last-60-minute Topology window")
         if not model_edges:
             failures.append("0 agent->model edges found in last-60-minute traces")
+        elif expected_model and not any(expected_model in e for e in model_edges):
+            failures.append(f"expected model edge containing {expected_model!r} not in {model_edges}")
         if not tool_edges:
             failures.append("0 agent->tool edges found in last-60-minute traces")
 
@@ -1763,6 +1785,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--runtime-name", default=None, help="Full Agent Runtime resource name")
     parser.add_argument("--engine-id", default=None, help="Numeric ReasoningEngine ID")
     parser.add_argument("--display-name", default=None, help="Agent display name (default: northstar-retail-returns)")
+    parser.add_argument("--expected-model", default=None, help="Expected model name (defaults to MODEL_NAME from .env.demo)")
     parser.add_argument("--monitor-name", default=None, help="Full Online Monitor resource name")
     parser.add_argument(
         "--monitor-display-name",
@@ -1832,6 +1855,7 @@ def main() -> int:
     runtime_name = args.runtime_name or os.environ.get("AGENT_RUNTIME_NAME") or ""
     engine_id = extract_engine_id(runtime_name, args.engine_id or os.environ.get("ENGINE_ID"))
     display_name = args.display_name or os.environ.get("AGENT_DISPLAY_NAME") or "northstar-retail-returns"
+    expected_model = args.expected_model or os.environ.get("MODEL_NAME") or None
     monitor_name = args.monitor_name or os.environ.get("ONLINE_MONITOR_NAME")
     alert_policy_name = os.environ.get("ALERT_POLICY_NAME")
 
@@ -1847,7 +1871,7 @@ def main() -> int:
     print("=" * 78)
     print(f"Project      : {project} (region={region}, eval_region={eval_region})")
     print(f"Runtime      : {runtime_name or '<unset>'} (engine_id={engine_id or '<unset>'})")
-    print(f"Display Name : {display_name}")
+    print(f"Display Name : {display_name} | Expected Model: {expected_model or '<any>'}")
     print(f"Skip GitHub  : {args.skip_github} | Fresh Sim: {args.run_fresh_sim}")
     print("-" * 78)
 
@@ -1865,6 +1889,7 @@ def main() -> int:
                 expect_pass=False,
                 run_fresh=args.run_fresh_sim,
                 prepop_path=args.prepop_results,
+                expected_model=expected_model,
             )
         )
     if _should_run(3):
@@ -1875,6 +1900,7 @@ def main() -> int:
                 expect_pass=True,
                 run_fresh=args.run_fresh_sim,
                 prepop_path=args.prepop_results,
+                expected_model=expected_model,
             )
         )
     if _should_run(4):
@@ -1893,6 +1919,7 @@ def main() -> int:
                 project=project,
                 region=region,
                 runtime_name=runtime_name,
+                expected_model=expected_model,
             )
         )
     if _should_run(6):
@@ -1912,6 +1939,7 @@ def main() -> int:
                 display_name=display_name,
                 window_minutes=args.trace_window_minutes,
                 trace_cache=trace_cache,
+                expected_model=expected_model,
             )
         )
     if _should_run(8):
@@ -1944,6 +1972,7 @@ def main() -> int:
                 engine_id=engine_id,
                 display_name=display_name,
                 trace_cache=trace_cache,
+                expected_model=expected_model,
             )
         )
     if _should_run(11):

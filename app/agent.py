@@ -8,6 +8,7 @@ from pathlib import Path
 from google.adk.agents import LlmAgent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.apps import App
+from google.adk.models import Gemini
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types as genai_types
@@ -17,7 +18,8 @@ from app.tools.retail_tools import check_inventory, lookup_order, process_return
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 VALID_PROMPT_VARIANTS = frozenset({"weak", "fixed"})
 AGENT_NAME = "retail_returns_assistant"
-DEFAULT_MODEL_NAME = "gemini-2.5-flash"
+DEFAULT_MODEL_NAME = "gemini-4-hydrogen"
+DEFAULT_MODEL_LOCATION = "global"
 
 
 def _configure_enterprise_env() -> None:
@@ -70,20 +72,37 @@ def _make_billing_label_callback(variant: str):
 
 def build_agent(
     prompt_variant: str = "fixed",
-    model: str | None = None,
+    model: str | Gemini | None = None,
+    model_location: str | None = None,
 ) -> LlmAgent:
     """Build a Northstar Retail LlmAgent for the given prompt variant.
 
     Args:
         prompt_variant: ``"fixed"`` (strict verified policy) or ``"weak"``
             (deliberate buggy policy designed to fail CI simulation).
-        model: Optional model override; defaults to ``MODEL_NAME`` env var or
-            ``gemini-2.5-flash``.
+        model: Optional model override (model name or ``Gemini`` instance);
+            defaults to ``MODEL_NAME`` env var or ``gemini-4-hydrogen``.
+        model_location: Optional Vertex AI location override for model calls;
+            defaults to ``MODEL_LOCATION`` env var or ``global`` (required for
+            ``gemini-4-hydrogen`` when hosted on regional Agent Runtime).
     """
     _configure_enterprise_env()
     variant = prompt_variant.strip().lower()
     instruction = load_instruction(variant)
-    selected_model = model or os.getenv("MODEL_NAME", DEFAULT_MODEL_NAME)
+
+    if isinstance(model, Gemini):
+        selected_model: Gemini = model
+    else:
+        model_name = model or os.getenv("MODEL_NAME") or DEFAULT_MODEL_NAME
+        location = (
+            model_location
+            or os.getenv("MODEL_LOCATION")
+            or DEFAULT_MODEL_LOCATION
+        )
+        selected_model = Gemini(
+            model=model_name,
+            client_kwargs={"location": location},
+        )
 
     return LlmAgent(
         # Keep in sync with create_params.root_agent_name in agents-cli-manifest.yaml
