@@ -8,8 +8,8 @@ End-to-end Google Cloud Agent Platform demo illustrating the **CI = Agent Simula
 
 | Branch | Purpose | Automation Triggered |
 |---|---|---|
-| **`stage`** | Active feature integration & pre-launch PRs | PRs into `stage` run **`CI — Agent Simulation Gate`** (unit tests + 12 multi-turn synthetic shoppers + Cloud Console persistence + PR comment). |
-| **`prod`** | Production release branch | PRs into `prod` run the CI Simulation Gate; pushes/merges to `prod` run **`CD — Deploy Runtime & Reconcile Observability`** (Agent Runtime deploy + Online Monitor reconciliation + smoke traffic). |
+| **`stage`** | Staging branch for new skills & agent updates | Push new skills directly to `stage` before opening a `stage` → `prod` promotion PR. |
+| **`prod`** | Production release branch | Opening a **`stage` → `prod` PR** runs **`CI — Agent Simulation Gate`** (unit tests + 12 multi-turn synthetic shoppers + Cloud Console persistence + PR comment); merging to `prod` runs **`CD — Deploy Runtime & Reconcile Observability`**. |
 | **`main`** | Default reference branch | Keeps demo docs, workflows, and baseline configuration aligned with `stage` and `prod`. |
 
 All GitHub Actions workflows authenticate to GCP project `sandbox-401718` via **keyless Workload Identity Federation (WIF)**—no static service-account JSON keys.
@@ -20,38 +20,32 @@ All GitHub Actions workflows authenticate to GCP project `sandbox-401718` via **
 
 Designed so you can demonstrate a real developer workflow live while immediately walking customers through pre-populated Cloud Console results with **zero waiting**.
 
-### 1. Add a Skill to the Agent via AGY CLI
+### 1. Push a New Skill to `stage` (via AGY CLI)
 
-Check out a short-lived feature branch from `stage` and use **AGY CLI** (`agy`) to add a new skill under `skills/` (or refine [`skills/returns-policy/SKILL.md`](skills/returns-policy/SKILL.md)):
+Check out `stage`, use **AGY CLI** (`agy`) with its built-in `agy-customizations` skill to scaffold a new skill under `skills/` (or refine [`skills/returns-policy/SKILL.md`](skills/returns-policy/SKILL.md)), and push directly to `stage`:
 
 ```bash
 git checkout stage && git pull origin stage
-git checkout -b feat/add-vip-skill stage
 
-# Example AGY CLI prompt to scaffold a new agent skill:
-agy "Create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange policy for Northstar Retail that preserves our 30-day window, final-sale exclusion, and >\$250 supervisor escalation rules."
+# Example AGY CLI prompt (uses built-in agy-customizations skill to scaffold & validate SKILL.md):
+agy "Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange policy for Northstar Retail that preserves our 30-day window, final-sale exclusion, and >\$250 supervisor escalation rules."
+
+git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage
 ```
 
-### 2. Submit a PR (Just Submit — No Merge Needed!)
+### 2. Submit a PR (`stage` → `prod`, No Merge Needed!)
 
-Commit the skill change and open a pull request targeting `stage`—simply opening the PR fires the Agent Simulation Gate automatically:
+Open a pull request from `stage` into `prod`—simply submitting the PR triggers **`CI — Agent Simulation Gate`** automatically (no merge needed for the demo):
 
 ```bash
-git add skills/
-git commit -m "Add VIP return policy skill"
-git push -u origin feat/add-vip-skill
-
-gh pr create \
-  --base stage \
-  --title "Add VIP return policy skill" \
-  --body "Adds VIP expedited exchange skill under skills/ for CI simulation verification."
+gh pr create --base prod --head stage \
+  --title "Promote new return policy skill (stage -> prod)" \
+  --body "Triggers CI — Agent Simulation Gate on PR to prod (no merge needed for demo)."
 ```
-
-*(To demonstrate production promotion from staging, you can also open a PR from `stage` → `prod`: `gh pr create --base prod --head stage --title "Promote validated returns policy to prod"`.)*
 
 ### 3. Watch CI Turn On via GitHub Actions
 
-Open the live Actions feed right after submitting the PR:
+Open the live Actions feed right after submitting the `stage` → `prod` PR (`pull_request` targeting `prod` fires CI automatically):
 
 - **GitHub Actions Runs:** [`https://github.com/behardja/agentops-agent-simu-obs/actions`](https://github.com/behardja/agentops-agent-simu-obs/actions)
 

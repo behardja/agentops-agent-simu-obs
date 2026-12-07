@@ -240,20 +240,14 @@ def render_html(ctx: dict[str, Any]) -> str:
 
     cmd_step1 = (
         "git checkout stage && git pull origin stage\n"
-        "git checkout -b feat/add-vip-skill stage\n"
-        'agy "Create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill '
-        'that preserves Northstar Retail\'s 30-day window, final-sale exclusion, and >$250 supervisor escalation rules."'
+        'agy "Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill '
+        'that preserves Northstar Retail\'s 30-day window, final-sale exclusion, and >$250 supervisor escalation rules."\n'
+        'git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage'
     )
     cmd_step2 = (
-        "git add skills/\n"
-        'git commit -m "Add VIP return policy skill"\n'
-        "git push -u origin feat/add-vip-skill\n"
-        "gh pr create --base stage \\\n"
-        '  --title "Add VIP return policy skill" \\\n'
-        '  --body "Adds VIP expedited exchange skill under skills/ for CI simulation verification."'
-    )
-    cmd_promote = (
-        'gh pr create --base prod --head stage --title "Promote validated returns policy to prod"'
+        "gh pr create --base prod --head stage \\\n"
+        '  --title "Promote new return policy skill (stage -> prod)" \\\n'
+        '  --body "Triggers CI — Agent Simulation Gate on PR to prod (no merge needed for demo)."'
     )
     cmd_pr_diff = "diff -u app/prompts/weak_instruction.txt app/prompts/fixed_instruction.txt"
     cmd_sim_weak = (
@@ -402,16 +396,16 @@ def render_html(ctx: dict[str, Any]) -> str:
       <div class="flow-row" aria-label="End-to-end live AgentOps demo flow">
         <a class="flow-box" href="#sec-step1">
           <div class="flow-step">● LIVE &amp; VERIFIED · STEP 1</div>
-          <div class="flow-title">1. Add Skill via AGY CLI (<code>stage</code>)</div>
-          <div class="flow-desc">Branch off <code>stage</code> and add/update a policy skill under <code>skills/</code>.</div>
+          <div class="flow-title">1. Push New Skill to <code>stage</code> (AGY CLI)</div>
+          <div class="flow-desc">Add/update a policy skill under <code>skills/</code> and push directly to <code>stage</code>.</div>
         </a>
         <div class="flow-arrow" aria-hidden="true">
           <svg width="22" height="18" viewBox="0 0 24 20"><line x1="1" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="2.5"/><polygon points="15,4 23,10 15,16" fill="currentColor"/></svg>
         </div>
         <a class="flow-box" href="#sec-step2">
           <div class="flow-step">● LIVE &amp; VERIFIED · STEP 2</div>
-          <div class="flow-title">2. Submit PR (No Merge Needed)</div>
-          <div class="flow-desc">Push branch &amp; open PR to <code>stage</code> (or <code>stage → prod</code>) — fires CI automatically.</div>
+          <div class="flow-title">2. Submit PR (<code>stage → prod</code>, No Merge)</div>
+          <div class="flow-desc">Open a PR from <code>stage</code> into <code>prod</code> — fires CI Simulation automatically.</div>
         </a>
         <div class="flow-arrow" aria-hidden="true">
           <svg width="22" height="18" viewBox="0 0 24 20"><line x1="1" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="2.5"/><polygon points="15,4 23,10 15,16" fill="currentColor"/></svg>
@@ -497,39 +491,35 @@ def render_html(ctx: dict[str, Any]) -> str:
     <span class="demo-divider-label">▼ Live Demo Starts Here ▼</span>
   </div>
 
-  <!-- ==================== STEP 1: ADD A SKILL VIA AGY CLI ==================== -->
+  <!-- ==================== STEP 1: PUSH A NEW SKILL TO STAGE VIA AGY CLI ==================== -->
   <section id="sec-step1">
     <div class="sec-head">
-      <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Add a Skill to the Agent via AGY CLI</h2>
-      <span class="sec-meta">Branch off stage · skills/</span>
+      <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Push a New Skill to <code>stage</code> (via AGY CLI)</h2>
+      <span class="sec-meta">Push directly to stage · skills/</span>
     </div>
     <div class="card card-tint">
-      <div class="cmd-label">Create a feature branch from <code>stage</code> and add a new skill under <code>skills/</code> <span class="tag tag-green">AGY CLI</span></div>
+      <div class="cmd-label">Checkout <code>stage</code>, scaffold a skill under <code>skills/</code> via AGY CLI (<code>agy</code> + built-in <code>agy-customizations</code> skill), and push to <code>stage</code> <span class="tag tag-green">AGY CLI</span></div>
       <div class="cmd-multi">
         <pre id="cmdStep1">{e(cmd_step1)}</pre>
         <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1">Copy</button>
       </div>
-      <div class="say-line">“A developer adds or updates a reusable policy skill in <code>skills/</code> using AGY CLI — keeping agent behavior version-controlled right alongside code and tests.”</div>
+      <div class="say-line">“A developer adds a reusable policy skill in <code>skills/</code> using AGY CLI and pushes it straight to <code>stage</code> — keeping agent behavior version-controlled alongside code and tests.”</div>
     </div>
   </section>
 
-  <!-- ==================== STEP 2: SUBMIT PR (NO MERGE NEEDED) ==================== -->
+  <!-- ==================== STEP 2: SUBMIT PR (STAGE -> PROD, NO MERGE NEEDED) ==================== -->
   <section id="sec-step2">
     <div class="sec-head">
-      <h2><span class="sec-badge sec-badge-demo">STEP 2</span>Submit PR (Just Submit — No Merge Needed!)</h2>
-      <span class="sec-meta">PR into stage triggers CI · stage → prod promotes to Agent Runtime</span>
+      <h2><span class="sec-badge sec-badge-demo">STEP 2</span>Submit PR (<code>stage</code> → <code>prod</code>, No Merge Needed!)</h2>
+      <span class="sec-meta">PR to prod triggers CI Simulation Gate · merging to prod triggers CD Runtime Deploy</span>
     </div>
     <div class="card card-tint">
-      <div class="cmd-label">Commit, push, and open a PR against <code>stage</code> <span class="tag tag-blue">Triggers CI Simulation Gate</span></div>
+      <div class="cmd-label">Open a pull request from <code>stage</code> into <code>prod</code> <span class="tag tag-blue">Triggers CI Simulation Gate</span></div>
       <div class="cmd-multi">
         <pre id="cmdStep2">{e(cmd_step2)}</pre>
         <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep2">Copy</button>
       </div>
-      <div class="cmd-label" style="margin-top:0.35rem">Optional promotion PR (<code>stage</code> → <code>prod</code> triggers CD Runtime Deploy on merge):</div>
-      <div class="cmd-box">
-        <code id="cmdPromote">{e(cmd_promote)}</code>
-        <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdPromote">Copy</button>
-      </div>
+      <div class="say-line">“Just opening the <code>stage → prod</code> PR kicks off our automated Agent Simulation Gate — no merge needed during the live demo.”</div>
 
       <details>
         <summary>Optional Local Commands: Prompt Diff &amp; Local CI Simulation (PR #1 FAIL vs PR #2 PASS)</summary>
@@ -566,7 +556,7 @@ def render_html(ctx: dict[str, Any]) -> str:
         <div><span class="tag tag-blue">LIVE ACTIONS FEED</span> <span class="tag tag-purple">stage &amp; prod</span></div>
         <div class="score-line">GitHub Actions</div>
         <div style="font-size:0.78rem;color:var(--muted)">
-          Watch <code>CI — Agent Simulation Gate</code> start immediately on the PR via keyless WIF.
+          Watch <code>CI — Agent Simulation Gate</code> start immediately on the <code>stage → prod</code> PR via keyless WIF.
         </div>
         <div class="launch-actions">
           <a class="btn btn-primary btn-sm" href="{e(u['gh_actions'])}" target="_blank" rel="noopener">Open Actions ↗</a>
