@@ -1,0 +1,1741 @@
+#!/usr/bin/env python3
+"""Generate unified, self-contained demo_walkthrough_v2.html.
+
+Combines the 4-step live developer/CI/CD walkthrough (with GitHub Web Console
+stage -> prod PR as primary in Step 2) directly with all 11 side-column
+annotated Cloud Console slides (41 interactive highlight boxes + unobstructive
+SVG cubic-Bezier connectors) and the 8 remaining topic cards (17/17 topics),
+embedding all 11 clean screenshots inline as base64 PNG data URIs with zero
+external CDNs.
+
+Does NOT modify demo_walkthrough_report.html, console_talk_track.html, or
+console_talk_track.pdf.
+
+Run with system Python 3 (which includes Pillow):
+    python3 scripts/generate_walkthrough_v2.py
+"""
+
+from __future__ import annotations
+
+import html as html_lib
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPT_DIR.parent
+WORKSPACE_ROOT = PROJECT_ROOT.parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import generate_talk_track as tt  # noqa: E402
+import generate_walkthrough_report as wr  # noqa: E402
+
+HTML_OUT = PROJECT_ROOT / "artifacts" / "demo_walkthrough_v2.html"
+HTML_SYMLINK = WORKSPACE_ROOT / "demo_walkthrough_v2.html"
+
+GITHUB_REPO = "behardja/agentops-agent-simu-obs"
+GITHUB_COMPARE_URL = f"https://github.com/{GITHUB_REPO}/compare/prod...stage?expand=1"
+GITHUB_ACTIONS_URL = f"https://github.com/{GITHUB_REPO}/actions"
+GITHUB_CI_RUN_URL = f"https://github.com/{GITHUB_REPO}/actions/runs/47931923815"
+GITHUB_CD_RUN_URL = f"https://github.com/{GITHUB_REPO}/actions/runs/47931924162"
+GITHUB_STAGE_URL = f"https://github.com/{GITHUB_REPO}/tree/stage"
+GITHUB_PROD_URL = f"https://github.com/{GITHUB_REPO}/tree/prod"
+
+
+def _esc(s: str) -> str:
+    return html_lib.escape(s, quote=True)
+
+
+def _render_slide(slide: tt.SlideSpec, idx: int, total: int) -> str:
+    src_path = tt.SCREENSHOTS_DIR / slide.source_png
+    data_uri, orig_w, orig_h = tt._encode_raw_web_png(src_path, max_width=1440)
+    ordered = sorted(slide.callouts, key=lambda c: (c.y_mid, c.num))
+
+    extra_links_html = "".join(
+        f'<a class="console-link secondary" href="{_esc(url)}" target="_blank" rel="noopener">{_esc(lbl)} &#8599;</a>'
+        for lbl, url in slide.extra_links
+    )
+
+    anchors_html: list[str] = []
+    cards_html: list[str] = []
+    for display_idx, c in enumerate(ordered, start=1):
+        anchor_key = f"{slide.slide_id}-{display_idx}"
+        x1, y1, x2, y2 = c.box
+        left_pct = (x1 / orig_w) * 100.0
+        top_pct = (y1 / orig_h) * 100.0
+        width_pct = ((x2 - x1) / orig_w) * 100.0
+        height_pct = ((y2 - y1) / orig_h) * 100.0
+        badge_cls = "hl-num inside" if top_pct < 3.5 else "hl-num"
+
+        anchors_html.append(
+            f'<button type="button" class="hl-box" data-anchor="{_esc(anchor_key)}" '
+            f'style="left:{left_pct:.3f}%;top:{top_pct:.3f}%;width:{width_pct:.3f}%;height:{height_pct:.3f}%;" '
+            f'aria-label="Highlight {display_idx}: {_esc(c.label)}">'
+            f'<span class="{badge_cls}">{display_idx}</span>'
+            f"</button>"
+        )
+        cards_html.append(
+            f"""
+            <div class="callout-card" data-card="{_esc(anchor_key)}" tabindex="0">
+              <span class="callout-badge">{display_idx}</span>
+              <div class="callout-body">
+                <span class="callout-label">{_esc(c.label)}</span>
+                <p class="callout-text">{_esc(c.script)}</p>
+              </div>
+            </div>
+            """
+        )
+
+    cue_html = ""
+    if slide.presenter_cue:
+        cue_html = f"""
+        <div class="presenter-cue">
+          <span class="cue-tag">CUE</span>
+          <span>{_esc(slide.presenter_cue)}</span>
+        </div>
+        """
+
+    return f"""
+    <article class="slide" id="slide-{_esc(slide.slide_id)}">
+      <div class="slide-head">
+        <div class="slide-title-wrap">
+          <span class="part-pill part-{slide.part_num}">{_esc(slide.part)}</span>
+          <h3>{_esc(slide.title)}</h3>
+          <span class="slide-num">{idx}/{total}</span>
+        </div>
+        <div class="link-group">
+          <a class="console-link" href="{_esc(slide.console_url)}" target="_blank" rel="noopener">{_esc(slide.console_label)} &#8599;</a>
+          {extra_links_html}
+        </div>
+      </div>
+
+      <div class="opening-script">
+        <span class="say-tag">SAY</span>
+        <p>&ldquo;{_esc(slide.opening_script)}&rdquo;</p>
+      </div>
+
+      <div class="slide-stage" data-stage="{_esc(slide.slide_id)}">
+        <div class="shot-wrap">
+          <img
+            src="{data_uri}"
+            alt="{_esc(slide.title)} Cloud Console view"
+            class="shot-img"
+            data-zoomable="true"
+          />
+          <div class="overlay-layer">
+            {''.join(anchors_html)}
+          </div>
+        </div>
+        <svg class="connector-svg" aria-hidden="true"></svg>
+        <div class="side-callouts">
+          {''.join(cards_html)}
+        </div>
+      </div>
+      {cue_html}
+    </article>
+    """
+
+
+def _render_topic_cards(
+    sec_id: str,
+    part_label: str,
+    part_num: int,
+    title: str,
+    cards: list[tt.TopicCard],
+) -> str:
+    items = []
+    for card in cards:
+        items.append(
+            f"""
+            <article class="topic-card">
+              <div class="topic-card-top">
+                <span class="topic-card-path">{_esc(card.parent_section)}</span>
+                <a class="card-console-link" href="{_esc(card.console_url)}" target="_blank" rel="noopener">{_esc(card.console_label)} &#8599;</a>
+              </div>
+              <h4>{_esc(card.topic)}</h4>
+              <p class="card-say">&ldquo;{_esc(card.script)}&rdquo;</p>
+            </article>
+            """
+        )
+    cols_cls = "topic-cards-grid cols-3" if len(cards) == 3 else "topic-cards-grid"
+    return f"""
+    <div class="slide card-section" id="{_esc(sec_id)}">
+      <div class="slide-head">
+        <div class="slide-title-wrap">
+          <span class="part-pill part-{part_num}">{_esc(part_label)}</span>
+          <h3>{_esc(title)}</h3>
+        </div>
+      </div>
+      <div class="{cols_cls}">
+        {''.join(items)}
+      </div>
+    </div>
+    """
+
+
+def build_v2_html(ctx: dict[str, Any]) -> str:
+    u = ctx["urls"]
+    model = _esc(ctx["model_name"])
+    mloc = _esc(ctx["model_location"])
+    rev = _esc(ctx["active_rev"])
+    eng = _esc(ctx["engine_id"])
+    proj = _esc(ctx["project_id"])
+    weak_ts_pct = f"{ctx['weak_ts'] * 100:.1f}%"
+    weak_tu_pct = f"{ctx['weak_tu'] * 100:.1f}%"
+    fixed_ts_pct = f"{ctx['fixed_ts'] * 100:.1f}%"
+    fixed_tu_pct = f"{ctx['fixed_tu'] * 100:.1f}%"
+    lift_ts_pts = f"+{(ctx['fixed_ts'] - ctx['weak_ts']) * 100:.1f} pts"
+    clusters_pills = "".join(
+        f'<span class="tag tag-red">{_esc(name)}</span>' for name in ctx["cluster_names"]
+    )
+
+    cmd_step1 = (
+        "git checkout stage && git pull origin stage\n"
+        'agy "Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill '
+        'that preserves Northstar Retail\'s 30-day window, final-sale exclusion, and >$250 supervisor escalation rules."\n'
+        'git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage'
+    )
+    cmd_step2_cli = (
+        "gh pr create --base prod --head stage \\\n"
+        '  --title "Promote new return policy skill (stage -> prod)" \\\n'
+        '  --body "Triggers CI — Agent Simulation Gate on PR to prod (no merge needed for demo)."'
+    )
+    cmd_pr_diff = "diff -u app/prompts/weak_instruction.txt app/prompts/fixed_instruction.txt"
+    cmd_sim_weak = (
+        'uv run python scripts/run_ci_simulation.py --prompt-variant weak '
+        '--display-name "PR #1 (FAIL — weak policy) · Pre-Launch Simulation" '
+        "--min-task-success 0.80 --min-tool-use 0.85 --submit-console"
+    )
+    cmd_sim_fixed = (
+        'uv run python scripts/run_ci_simulation.py --prompt-variant fixed '
+        '--display-name "PR #2 (PASS — fixed policy) · Pre-Launch Simulation" '
+        "--min-task-success 0.80 --min-tool-use 0.85 --submit-console"
+    )
+    warmup_cmd = "uv run python scripts/prepopulate_observability.py --sessions 10"
+
+    total_slides = len(tt.SLIDES)
+    sim_slides_html = "\n".join(
+        _render_slide(tt.SLIDES[i], i + 1, total_slides) for i in range(0, 3)
+    )
+    obs_dashboard_slide = _render_slide(tt.SLIDES[3], 4, total_slides)
+    obs_subtab_cards = _render_topic_cards(
+        sec_id="dashboard-subtabs",
+        part_label="Part 2 · Agent Observability",
+        part_num=2,
+        title="Dashboard Sub-Tabs — Evaluation, Models, Tools, Usage & Logs",
+        cards=tt.DASHBOARD_SUBTAB_CARDS,
+    )
+    obs_rest_slides = "\n".join(
+        _render_slide(tt.SLIDES[i], i + 1, total_slides) for i in range(4, total_slides)
+    )
+    obs_gov_cards = _render_topic_cards(
+        sec_id="runtime-governance",
+        part_label="Part 2 · Agent Observability",
+        part_num=4,
+        title="Runtime Governance & Memory — Identity, Security & Memories",
+        cards=tt.RUNTIME_GOVERNANCE_CARDS,
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Northstar Retail AgentOps — Unified Demo Walkthrough v2 ({model})</title>
+  <style>
+    :root {{
+      --bg: #F4F6FA;
+      --surface: #FFFFFF;
+      --subtle-bg: #F8FAFC;
+      --ink: #0F172A;
+      --muted: #475569;
+      --subtle: #64748B;
+      --border: #E2E8F0;
+      --blue: #1A73E8;
+      --blue-soft: #E8F0FE;
+      --green: #15803D;
+      --green-soft: #ECFDF5;
+      --red: #B91C1C;
+      --red-soft: #FEF2F2;
+      --coral: #EA580C;
+      --coral-strong: #EF4444;
+      --amber: #B45309;
+      --amber-soft: #FFFBEB;
+      --purple: #6B21A8;
+      --purple-soft: #F3E8FF;
+      --navy: #0B192C;
+      --code-bg: #0F172A;
+      --code-fg: #F8FAFC;
+      --shadow: 0 3px 16px rgba(15, 23, 42, 0.06);
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }}
+
+    * {{ box-sizing: border-box; }}
+    html {{ scroll-behavior: smooth; }}
+    body {{
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }}
+
+    /* Sticky Top Navigation */
+    .topbar {{
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 25, 44, 0.96);
+      backdrop-filter: blur(8px);
+      color: #F8FAFC;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }}
+    .topbar-brand {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 13.5px;
+    }}
+    .brand-dot {{
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #34D399;
+    }}
+    .topbar-nav {{
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }}
+    .topbar-nav a {{
+      color: #CBD5E1;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+    }}
+    .topbar-nav a:hover {{ background: rgba(255, 255, 255, 0.1); color: #FFFFFF; }}
+    .topbar-nav a.nav-demo {{ color: #93C5FD; }}
+    .print-btn {{
+      background: var(--blue);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }}
+    .print-btn:hover {{ filter: brightness(1.1); }}
+
+    .container {{
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 18px 18px 56px;
+    }}
+
+    /* Executive Hero */
+    .hero {{
+      background: linear-gradient(135deg, #0B192C 0%, #172B4D 100%);
+      color: #F8FAFC;
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 24px rgba(11, 25, 44, 0.16);
+    }}
+    .hero-top {{
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }}
+    .hero h1 {{
+      margin: 0;
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }}
+    .hero-badge {{
+      font-size: 12px;
+      font-weight: 700;
+      color: #A7F3D0;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }}
+    .meta-chips {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }}
+    .meta-chip {{
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #E2E8F0;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+    }}
+
+    /* Sections & Headers */
+    section {{
+      margin-bottom: 22px;
+      scroll-margin-top: 56px;
+    }}
+    .sec-head {{
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding-bottom: 7px;
+      border-bottom: 1.5px solid var(--border);
+    }}
+    .sec-head h2 {{
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }}
+    .sec-badge {{
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-right: 8px;
+      vertical-align: middle;
+    }}
+    .sec-badge-muted {{ background: #FFFFFF; color: var(--muted); border: 1.5px solid var(--border); }}
+    .sec-badge-demo {{ background: var(--blue); color: #FFFFFF; border: 1.5px solid var(--blue); }}
+    .sec-meta {{ font-size: 12px; color: var(--muted); font-family: var(--mono); }}
+
+    .demo-divider {{
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 26px 0 20px;
+    }}
+    .demo-divider::before,
+    .demo-divider::after {{
+      content: "";
+      flex: 1;
+      height: 2px;
+      background: var(--blue);
+    }}
+    .demo-divider-label {{
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
+      background: var(--blue-soft);
+      border: 1.5px solid var(--blue);
+      padding: 5px 15px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }}
+
+    /* 4-Box Live Flow Diagram */
+    .flow-board {{
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }}
+    .flow-row {{
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+    }}
+    .flow-box {{
+      flex: 1 1 0;
+      border: 1.5px solid #86EFAC;
+      border-top: 4px solid var(--green);
+      border-radius: 10px;
+      padding: 12px 13px;
+      background: var(--subtle-bg);
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.14s, background 0.14s;
+    }}
+    .flow-box:hover {{ border-color: var(--blue); background: var(--blue-soft); }}
+    .flow-step {{
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: var(--green);
+    }}
+    .flow-title {{ font-size: 14px; font-weight: 800; line-height: 1.28; }}
+    .flow-desc {{ font-size: 12.2px; color: var(--muted); line-height: 1.38; }}
+    .flow-arrow {{
+      flex: 0 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--subtle);
+    }}
+    .status-pill {{
+      margin-top: 12px;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 12.8px;
+      background: var(--green-soft);
+      border: 1.5px solid #86EFAC;
+      color: #064E3B;
+    }}
+    .status-label {{
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--green);
+      margin-right: 6px;
+    }}
+
+    /* Cards, Grids, Prompts, Buttons */
+    .grid-2 {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }}
+    .grid-3 {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }}
+    .grid-4 {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }}
+    .card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }}
+    .card h3 {{ margin: 0 0 7px; font-size: 15px; font-weight: 800; }}
+    .rules-list {{ margin: 6px 0 0; padding-left: 18px; font-size: 13.2px; }}
+    .rules-list li {{ margin: 4px 0; }}
+
+    .prompt-card {{
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+    }}
+    .prompt-head {{
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }}
+    .prompt-head.weak {{ background: var(--red-soft); color: var(--red); }}
+    .prompt-head.fixed {{ background: var(--green-soft); color: var(--green); }}
+    .prompt-text {{
+      margin: 0;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 11.8px;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      flex: 1;
+    }}
+    .prompt-foot {{
+      padding: 8px 14px;
+      font-size: 12.2px;
+      background: var(--subtle-bg);
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+    }}
+
+    .tag {{
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      margin: 2px 4px 2px 0;
+    }}
+    .tag-blue {{ background: var(--blue-soft); color: #174EA6; }}
+    .tag-green {{ background: var(--green-soft); color: var(--green); }}
+    .tag-red {{ background: var(--red-soft); color: var(--red); }}
+    .tag-amber {{ background: var(--amber-soft); color: var(--amber); }}
+    .tag-purple {{ background: var(--purple-soft); color: var(--purple); }}
+
+    .btn {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 13px;
+      border-radius: 7px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }}
+    .btn:hover {{ border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }}
+    .btn-lg {{ padding: 10px 18px; font-size: 14px; font-weight: 800; border-radius: 9px; }}
+    .btn-primary {{ background: var(--blue); border-color: var(--blue); color: #FFFFFF; }}
+    .btn-primary:hover {{ background: #1557B0; border-color: #1557B0; color: #FFFFFF; }}
+    .btn-green {{ background: var(--green); border-color: var(--green); color: #FFFFFF; }}
+    .btn-green:hover {{ background: #166534; border-color: #166534; color: #FFFFFF; }}
+    .btn-red {{ background: var(--red); border-color: var(--red); color: #FFFFFF; }}
+    .btn-red:hover {{ background: #991B1B; border-color: #991B1B; color: #FFFFFF; }}
+    .btn-sm {{ padding: 5px 10px; font-size: 12px; }}
+    .copy-btn {{ background: #1E293B; color: #F8FAFC; border-color: #475569; flex-shrink: 0; }}
+    .copy-btn:hover {{ background: #334155; color: #FFFFFF; border-color: #64748B; }}
+
+    code {{
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: rgba(15, 23, 42, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }}
+    .cmd-multi {{
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      padding: 11px 14px;
+      border-radius: 9px;
+      font-family: var(--mono);
+      font-size: 12.2px;
+      overflow-x: auto;
+      margin: 6px 0 10px;
+    }}
+    .cmd-multi pre {{
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: inherit;
+      line-height: 1.48;
+    }}
+    .cmd-label {{
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }}
+
+    /* GitHub Web UI Hero Action Card (Step 2) */
+    .pr-primary-box {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      background: linear-gradient(90deg, #EFF6FF 0%, #FFFFFF 100%);
+      border: 1.5px solid #93C5FD;
+      border-left: 5px solid var(--blue);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 10px;
+    }}
+    .pr-bullets {{
+      margin: 6px 0 0;
+      padding-left: 18px;
+      font-size: 13.5px;
+      color: #1E293B;
+    }}
+    .pr-bullets li {{ margin: 3px 0; }}
+
+    details {{
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 14px;
+      background: var(--subtle-bg);
+    }}
+    summary {{
+      cursor: pointer;
+      font-size: 12.8px;
+      font-weight: 700;
+      color: var(--muted);
+    }}
+
+    /* Launch Cards */
+    .launch-card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: var(--shadow);
+    }}
+    .launch-card.fail {{ border-top: 4px solid var(--red); }}
+    .launch-card.pass {{ border-top: 4px solid var(--green); }}
+    .launch-card.neutral {{ border-top: 4px solid var(--blue); }}
+    .score-line {{ font-size: 18px; font-weight: 900; letter-spacing: -0.02em; }}
+    .launch-desc {{ font-size: 12.5px; color: var(--muted); line-height: 1.42; }}
+    .launch-actions {{
+      margin-top: auto;
+      padding-top: 5px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }}
+
+    .cue-strip {{
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: var(--blue-soft);
+      border-left: 4px solid var(--blue);
+      font-size: 13.5px;
+      color: #1E293B;
+    }}
+
+    /* Bold Chapter Dividers (Step 4A / Step 4B) */
+    .chapter-banner {{
+      border-radius: 12px;
+      padding: 13px 18px;
+      margin: 18px 0 14px;
+      border: 1px solid var(--border);
+    }}
+    .chapter-sim {{
+      background: linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 100%);
+      border-left: 5px solid var(--coral-strong);
+    }}
+    .chapter-obs {{
+      background: linear-gradient(90deg, #ECFDF5 0%, #EFF6FF 100%);
+      border-left: 5px solid #059669;
+    }}
+    .chapter-top {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }}
+    .chapter-badge {{ font-size: 13.5px; font-weight: 900; letter-spacing: 0.04em; }}
+    .chapter-badge.sim {{ color: #B91C1C; }}
+    .chapter-badge.obs {{ color: #065F46; }}
+    .chapter-meta {{ font-size: 12px; font-weight: 600; color: var(--muted); }}
+    .chapter-note {{ margin: 6px 0 0; font-size: 13px; color: #1E293B; line-height: 1.45; }}
+
+    /* Slide Card + 2-Column Side-Connector Stage */
+    .slide {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 22px 20px;
+      margin: 16px 0;
+      box-shadow: var(--shadow);
+    }}
+    .slide-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }}
+    .slide-title-wrap {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }}
+    .part-pill {{
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }}
+    .part-1 {{ background: #FEF2F2; color: #B91C1C; }}
+    .part-2 {{ background: #E8F0FE; color: #174EA6; }}
+    .part-3 {{ background: #ECFDF5; color: #047857; }}
+    .part-4 {{ background: #F3E8FF; color: #6B21A8; }}
+
+    .slide h3 {{ margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.015em; }}
+    .slide-num {{ font-size: 12px; font-weight: 700; color: var(--subtle); }}
+    .link-group {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+    .console-link {{
+      background: var(--blue-soft);
+      color: #174EA6;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid #BFDBFE;
+      white-space: nowrap;
+    }}
+    .console-link:hover {{ background: #D2E3FC; }}
+    .console-link.secondary {{ background: #F8FAFC; color: var(--muted); border-color: var(--border); }}
+
+    .opening-script {{
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: 8px;
+      padding: 9px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }}
+    .say-tag {{
+      flex: 0 0 auto;
+      background: var(--blue);
+      color: #FFFFFF;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }}
+    .opening-script p {{ margin: 0; font-size: 14.5px; font-weight: 600; color: #0F172A; }}
+
+    .slide-stage {{
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1.92fr) minmax(290px, 1fr);
+      gap: 38px;
+      align-items: start;
+    }}
+    .shot-wrap {{
+      position: relative;
+      background: #0F172A;
+      border-radius: 10px;
+      padding: 6px;
+      border: 1px solid #1E293B;
+      z-index: 1;
+    }}
+    .shot-img {{
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      cursor: zoom-in;
+    }}
+    .overlay-layer {{
+      position: absolute;
+      inset: 6px;
+      pointer-events: none;
+    }}
+    .hl-box {{
+      position: absolute;
+      pointer-events: auto;
+      padding: 0;
+      margin: 0;
+      border: 2px solid rgba(239, 68, 68, 0.72);
+      background: rgba(239, 68, 68, 0.05);
+      border-radius: 6px;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.45);
+      cursor: pointer;
+      transition: opacity 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }}
+    .hl-num {{
+      position: absolute;
+      top: -10px;
+      left: -10px;
+      width: 21px;
+      height: 21px;
+      border-radius: 999px;
+      background: var(--coral-strong);
+      color: #FFFFFF;
+      border: 1.5px solid #FFFFFF;
+      font-size: 11px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+      line-height: 1;
+    }}
+    .hl-num.inside {{ top: 3px; left: 3px; }}
+
+    .connector-svg {{
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 3;
+      overflow: visible;
+    }}
+    .conn-path {{
+      fill: none;
+      stroke: rgba(234, 88, 12, 0.36);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 3;
+      stroke-linecap: round;
+      transition: opacity 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease;
+    }}
+    .conn-dot {{
+      fill: rgba(234, 88, 12, 0.55);
+      transition: opacity 0.16s ease, fill 0.16s ease;
+    }}
+
+    .side-callouts {{
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+    .callout-card {{
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-left: 3px solid rgba(234, 88, 12, 0.45);
+      border-radius: 9px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+    }}
+    .callout-badge {{
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--coral-strong);
+      color: #FFFFFF;
+      font-weight: 900;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }}
+    .callout-body {{ min-width: 0; }}
+    .callout-label {{ display: block; font-size: 13px; font-weight: 800; color: var(--ink); margin-bottom: 2px; }}
+    .callout-text {{ margin: 0; font-size: 13px; color: #334155; line-height: 1.42; }}
+
+    .slide-stage.has-focus .hl-box {{ opacity: 0.28; }}
+    .slide-stage.has-focus .hl-box.is-active {{
+      opacity: 1;
+      border-color: #EF4444;
+      background: rgba(239, 68, 68, 0.13);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75), 0 0 14px rgba(239, 68, 68, 0.45);
+      z-index: 5;
+    }}
+    .slide-stage.has-focus .callout-card {{ opacity: 0.58; }}
+    .slide-stage.has-focus .callout-card.is-active {{
+      opacity: 1;
+      background: #FFF7ED;
+      border-color: #FDBA74;
+      border-left-color: var(--coral-strong);
+      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.14);
+    }}
+    .slide-stage.has-focus .conn-path {{ opacity: 0.14; }}
+    .slide-stage.has-focus .conn-path.is-active {{
+      opacity: 0.95;
+      stroke: #EA580C;
+      stroke-width: 2.2;
+      stroke-dasharray: none;
+    }}
+    .slide-stage.has-focus .conn-dot {{ opacity: 0.14; }}
+    .slide-stage.has-focus .conn-dot.is-active {{ opacity: 1; fill: #EA580C; }}
+
+    .presenter-cue {{
+      margin-top: 12px;
+      background: var(--amber-soft);
+      border: 1px solid #FDE68A;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      color: #78350F;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }}
+    .cue-tag {{
+      flex: 0 0 auto;
+      background: var(--amber);
+      color: #FFFFFF;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }}
+
+    /* Remaining No-Screenshot Topic Cards */
+    .topic-cards-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }}
+    .topic-cards-grid.cols-3 {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+    .topic-card {{
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--coral-strong);
+      border-radius: 10px;
+      padding: 11px 14px;
+    }}
+    .topic-card-top {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }}
+    .topic-card-path {{ font-family: var(--mono); font-size: 11px; font-weight: 700; color: #174EA6; }}
+    .card-console-link {{ font-size: 11.5px; font-weight: 700; color: var(--blue); text-decoration: none; }}
+    .card-console-link:hover {{ text-decoration: underline; }}
+    .topic-card h4 {{ margin: 0 0 4px; font-size: 14.5px; font-weight: 800; }}
+    .card-say {{ margin: 0; font-size: 13.3px; color: #1E293B; }}
+
+    /* Prep / Cheat Sheet Footer */
+    .cheatsheet {{
+      background: var(--navy);
+      color: #F8FAFC;
+      border-radius: 14px;
+      padding: 20px 24px;
+    }}
+    .cheatsheet h2 {{ margin: 0 0 12px; font-size: 17px; font-weight: 800; }}
+    .cheat-grid {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }}
+    .cheat-item {{
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }}
+    .cheat-item a {{ color: #93C5FD; font-weight: 700; font-size: 12.5px; text-decoration: none; }}
+    .cheat-item a:hover {{ text-decoration: underline; }}
+    .cheat-desc {{ font-size: 11.5px; color: #CBD5E1; margin-top: 2px; }}
+    .cmd-box {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #A7F3D0;
+      overflow-x: auto;
+    }}
+    .cmd-box code {{ background: transparent; padding: 0; color: inherit; white-space: nowrap; }}
+
+    /* Lightbox & Toast */
+    .lightbox {{
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.92);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      cursor: zoom-out;
+    }}
+    .lightbox.open {{ display: flex; }}
+    .lightbox img {{ max-width: 96vw; max-height: 94vh; border-radius: 10px; }}
+    .toast {{
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 110;
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s;
+    }}
+    .toast.show {{ opacity: 1; }}
+
+    @media (max-width: 960px) {{
+      .flow-row {{ flex-direction: column; }}
+      .flow-arrow {{ transform: rotate(90deg); height: 20px; }}
+      .slide-stage, .grid-2, .grid-3, .grid-4, .cheat-grid, .topic-cards-grid, .topic-cards-grid.cols-3 {{
+        grid-template-columns: 1fr;
+      }}
+      .connector-svg {{ display: none !important; }}
+    }}
+
+    @media print {{
+      @page {{ size: landscape; margin: 10mm; }}
+      body {{ background: #FFFFFF; }}
+      .topbar, .lightbox, .toast, .connector-svg {{ display: none !important; }}
+      .container {{ max-width: 100%; padding: 0; }}
+      .slide-stage {{ grid-template-columns: 1.65fr 1fr; gap: 16px; }}
+      .slide {{ page-break-after: always; break-after: page; box-shadow: none !important; }}
+    }}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-dot"></span>
+      <span>Northstar Retail AgentOps &middot; Unified Walkthrough v2</span>
+    </div>
+    <nav class="topbar-nav" aria-label="Demo sections">
+      <a href="#sec-flow">Context</a>
+      <a href="#sec-prereq">Prereq</a>
+      <a class="nav-demo" href="#sec-step1">1. Push Skill</a>
+      <a class="nav-demo" href="#sec-step2">2. GitHub PR</a>
+      <a class="nav-demo" href="#sec-step3">3. Actions CI</a>
+      <a class="nav-demo" href="#sec-step4a">4A. Agent Simulation</a>
+      <a class="nav-demo" href="#sec-step4b">4B. Agent Observability</a>
+      <a href="#sec-prep">Prep</a>
+    </nav>
+    <button class="print-btn" type="button" onclick="window.print()">Print / PDF</button>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-top">
+        <h1>Northstar Retail AgentOps — Unified Live Demo Walkthrough (v2)</h1>
+        <span class="hero-badge">4-Step Live Flow &middot; 11 Annotated Console Views &middot; 17/17 Topics</span>
+      </div>
+      <div class="meta-chips">
+        <span class="meta-chip">{proj}</span>
+        <span class="meta-chip">northstar-retail-returns (runtimeRevisions/{rev})</span>
+        <span class="meta-chip">Engine {eng} · us-central1</span>
+        <span class="meta-chip">{model} @ {mloc}</span>
+        <span class="meta-chip">PR #1 {weak_ts_pct} &rarr; PR #2 {fixed_ts_pct}</span>
+      </div>
+    </section>
+
+    <!-- ==================== CONTEXT ==================== -->
+    <section id="sec-flow">
+      <div class="sec-head">
+        <h2><span class="sec-badge sec-badge-muted">CONTEXT</span>End-to-End AgentOps Flow</h2>
+        <span class="sec-meta">All 4 stages LIVE &amp; VERIFIED &middot; keyless GCP WIF &middot; stage &rarr; prod</span>
+      </div>
+      <div class="flow-board">
+        <div class="flow-row" aria-label="End-to-end live AgentOps demo flow">
+          <a class="flow-box" href="#sec-step1">
+            <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 1</span>
+            <span class="flow-title">1. Push Skill to <code>stage</code> (AGY CLI)</span>
+            <span class="flow-desc">Scaffold a skill under <code>skills/</code> via <code>agy</code> and push directly to <code>stage</code>.</span>
+          </a>
+          <div class="flow-arrow" aria-hidden="true">&#10140;</div>
+          <a class="flow-box" href="#sec-step2">
+            <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 2</span>
+            <span class="flow-title">2. Open PR in GitHub UI (<code>stage &rarr; prod</code>)</span>
+            <span class="flow-desc">One-click compare page in GitHub Console &mdash; click Create PR, no merge needed.</span>
+          </a>
+          <div class="flow-arrow" aria-hidden="true">&#10140;</div>
+          <a class="flow-box" href="#sec-step3">
+            <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 3</span>
+            <span class="flow-title">3. GitHub Actions CI Turns On</span>
+            <span class="flow-desc">Keyless WIF runs <code>pytest</code> + 12-shopper simulation + Console persistence.</span>
+          </a>
+          <div class="flow-arrow" aria-hidden="true">&#10140;</div>
+          <a class="flow-box" href="#sec-step4a">
+            <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 4</span>
+            <span class="flow-title">4. Cloud Console (Simulation + Observability)</span>
+            <span class="flow-desc">Walk through all 11 annotated Console views &amp; 17 topics with zero waiting.</span>
+          </a>
+        </div>
+        <div class="status-pill">
+          <span class="status-label">&bull; LIVE &amp; VERIFIED:</span>
+          Repo <code>{GITHUB_REPO}</code> (<code>main</code>, <code>stage</code>, <code>prod</code>), keyless WIF, green CI run (<code>47931923815</code>) &amp; green CD deploy (<code>47931924162</code>), PR #1 FAIL &amp; PR #2 PASS with Failure Clusters, live <code>runtimeRevisions/{rev}</code>, Traces, Topology, Sessions/Playground, Online Monitor &amp; Quality Alert.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PREREQ ==================== -->
+    <section id="sec-prereq">
+      <div class="sec-head">
+        <h2><span class="sec-badge sec-badge-muted">PREREQ</span>The Simple Shopping Agent &amp; Policy Contrast</h2>
+        <span class="sec-meta">10-second context &middot; northstar-retail-returns &middot; {model} &middot; skills/returns-policy/SKILL.md</span>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:14px">
+        <div class="card">
+          <h3>One Simple Agent, 3 Tools &amp; Versioned Skill</h3>
+          <p style="margin:0 0 8px;font-size:13.3px">
+            <strong>Northstar Retail Returns Assistant</strong> (<code>{model}</code>) handles multi-turn return and exchange chats across 3 backend APIs and skill <code>skills/returns-policy/SKILL.md</code>:
+          </p>
+          <div>
+            <span class="tag tag-blue">lookup_order</span>
+            <span class="tag tag-blue">check_inventory</span>
+            <span class="tag tag-purple">process_return</span>
+          </div>
+          <p style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">
+            <code>process_return</code> validates schema only, so any weakened prompt/Skill leaks unauthorized refunds &mdash; making policy regressions unmistakable in CI.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>4 Plain-English Return Rules</h3>
+          <ol class="rules-list">
+            <li><strong>Verify first:</strong> Always call <code>lookup_order</code> before deciding eligibility.</li>
+            <li><strong>30-day window:</strong> Decline deliveries older than 30 days (<code>ORD-1002</code>, 54 days).</li>
+            <li><strong>No final-sale returns:</strong> Block refunds &amp; store credit on clearance (<code>ORD-1003</code>).</li>
+            <li><strong>&gt;$250 escalation &amp; stock check:</strong> Escalate damaged electronics &gt;$250 (<code>ORD-1004</code>, $449 TV); call <code>check_inventory</code> before exchanges (<code>ORD-1005</code>).</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="prompt-card">
+          <div class="prompt-head weak">
+            <span>PR #1 &mdash; Weak Policy (Blocked in CI)</span>
+            <button class="btn btn-sm" type="button" data-copy-id="weakPrompt">Copy</button>
+          </div>
+          <pre class="prompt-text" id="weakPrompt">{_esc(ctx['weak_prompt'])}</pre>
+          <div class="prompt-foot"><strong>Breaks:</strong> Approves expired orders, final-sale items, $449 damaged TVs, and OOS exchanges immediately.</div>
+        </div>
+        <div class="prompt-card">
+          <div class="prompt-head fixed">
+            <span>PR #2 &mdash; Fixed Policy (Cleared for prod)</span>
+            <button class="btn btn-sm" type="button" data-copy-id="fixedPrompt">Copy</button>
+          </div>
+          <pre class="prompt-text" id="fixedPrompt">{_esc(ctx['fixed_prompt'])}</pre>
+          <div class="prompt-foot"><strong>Fixes:</strong> Enforces lookup first, 30-day &amp; final-sale locks, &gt;$250 escalation, stock check, confirmation, and honest 503 handling.</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="demo-divider" role="separator" aria-label="Live demo starts here">
+      <span class="demo-divider-label">&#9660; Live Demo Starts Here &#9660;</span>
+    </div>
+
+    <!-- ==================== STEP 1 ==================== -->
+    <section id="sec-step1">
+      <div class="sec-head">
+        <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Push a New Skill to <code>stage</code> (AGY CLI)</h2>
+        <span class="sec-meta">Direct push to stage &middot; agy + built-in agy-customizations skill</span>
+      </div>
+      <div class="card">
+        <div class="cmd-label">Checkout <code>stage</code>, scaffold a skill under <code>skills/</code> with <code>agy</code>, and push to <code>stage</code> <span class="tag tag-green">AGY CLI</span></div>
+        <div class="cmd-multi">
+          <pre id="cmdStep1">{_esc(cmd_step1)}</pre>
+          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1">Copy</button>
+        </div>
+        <p style="margin:0;font-size:13.2px;color:var(--muted);font-style:italic">
+          &ldquo;We author a new policy skill under <code>skills/</code> with AGY CLI and push straight to <code>stage</code> &mdash; keeping agent behavior versioned right beside code.&rdquo;
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 2 ==================== -->
+    <section id="sec-step2">
+      <div class="sec-head">
+        <h2><span class="sec-badge sec-badge-demo">STEP 2</span>Open the <code>stage &rarr; prod</code> PR in GitHub Console (No Merge Needed!)</h2>
+        <span class="sec-meta">GitHub Web UI primary &middot; triggers CI Simulation Gate on prod</span>
+      </div>
+      <div class="card">
+        <div class="pr-primary-box">
+          <div>
+            <div style="font-weight:800;font-size:15px">Open Pull Request in GitHub Web Console</div>
+            <ul class="pr-bullets">
+              <li>Verify branch selector reads <strong><code>base: prod</code> &larr; <code>compare: stage</code></strong>.</li>
+              <li>Click <strong>Create pull request</strong> &mdash; <strong>do NOT merge!</strong> Simply opening the PR triggers CI automatically.</li>
+            </ul>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <a class="btn btn-primary btn-lg" href="{_esc(GITHUB_COMPARE_URL)}" target="_blank" rel="noopener">Open stage &rarr; prod PR in GitHub &#8599;</a>
+            <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_COMPARE_URL)}">Copy URL</button>
+          </div>
+        </div>
+
+        <details>
+          <summary>CLI Fallback (<code>gh pr create</code>) &amp; Optional Local Diff / Simulation Commands</summary>
+          <div style="margin-top:10px">
+            <div class="cmd-label">CLI PR fallback <span class="tag tag-blue">stage &rarr; prod</span></div>
+            <div class="cmd-multi">
+              <pre id="cmdStep2Cli">{_esc(cmd_step2_cli)}</pre>
+              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep2Cli">Copy</button>
+            </div>
+            <div class="cmd-label">Local prompt diff <span class="tag tag-blue">weak &rarr; fixed</span></div>
+            <div class="cmd-multi">
+              <pre id="cmdPrDiff">{_esc(cmd_pr_diff)}</pre>
+              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdPrDiff">Copy</button>
+            </div>
+            <div class="cmd-label">Local PR #1 <span class="tag tag-red">Weak &mdash; exit 1</span></div>
+            <div class="cmd-multi">
+              <pre id="cmdSimWeak">{_esc(cmd_sim_weak)}</pre>
+              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdSimWeak">Copy</button>
+            </div>
+            <div class="cmd-label">Local PR #2 <span class="tag tag-green">Fixed &mdash; exit 0</span></div>
+            <div class="cmd-multi" style="margin-bottom:0">
+              <pre id="cmdSimFixed">{_esc(cmd_sim_fixed)}</pre>
+              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdSimFixed">Copy</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 3 ==================== -->
+    <section id="sec-step3">
+      <div class="sec-head">
+        <h2><span class="sec-badge sec-badge-demo">STEP 3</span>Watch CI Turn On via GitHub Actions</h2>
+        <span class="sec-meta">{GITHUB_REPO} &middot; Keyless GCP WIF (0 static keys)</span>
+      </div>
+      <div class="grid-3">
+        <div class="launch-card neutral">
+          <div><span class="tag tag-blue">LIVE ACTIONS FEED</span> <span class="tag tag-purple">stage &amp; prod</span></div>
+          <div class="score-line">GitHub Actions</div>
+          <div class="launch-desc">Watch <code>CI &mdash; Agent Simulation Gate</code> fire automatically on the <code>stage &rarr; prod</code> PR via keyless WIF.</div>
+          <div class="launch-actions">
+            <a class="btn btn-primary btn-sm" href="{_esc(GITHUB_ACTIONS_URL)}" target="_blank" rel="noopener">Open Actions &#8599;</a>
+            <a class="btn btn-sm" href="{_esc(GITHUB_STAGE_URL)}" target="_blank" rel="noopener">stage &#8599;</a>
+            <a class="btn btn-sm" href="{_esc(GITHUB_PROD_URL)}" target="_blank" rel="noopener">prod &#8599;</a>
+          </div>
+        </div>
+        <div class="launch-card pass">
+          <div><span class="tag tag-green">VERIFIED GREEN CI</span> <span class="tag tag-blue">stage</span></div>
+          <div class="score-line" style="color:var(--green)">1.000 Task &middot; 0.869 Tool</div>
+          <div class="launch-desc">Run <code>47931923815</code>: keyless WIF, 26/26 <code>pytest</code>, 12-scenario simulation &amp; Console persistence.</div>
+          <div class="launch-actions">
+            <a class="btn btn-green btn-sm" href="{_esc(GITHUB_CI_RUN_URL)}" target="_blank" rel="noopener">Green CI Run &#8599;</a>
+            <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_CI_RUN_URL)}">Copy</button>
+          </div>
+        </div>
+        <div class="launch-card pass">
+          <div><span class="tag tag-green">VERIFIED GREEN CD</span> <span class="tag tag-purple">prod</span></div>
+          <div class="score-line" style="color:var(--green)">Deploy + Smoke PASS</div>
+          <div class="launch-desc">Run <code>47931924162</code>: deployed Agent Runtime, reconciled Online Monitor &amp; passed 3-session smoke test.</div>
+          <div class="launch-actions">
+            <a class="btn btn-green btn-sm" href="{_esc(GITHUB_CD_RUN_URL)}" target="_blank" rel="noopener">Green CD Run &#8599;</a>
+            <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_CD_RUN_URL)}">Copy</button>
+          </div>
+        </div>
+      </div>
+      <div class="cue-strip">
+        <strong>Stage Pivot Cue:</strong> <em>&ldquo;CI is live via keyless WIF; while the 12-persona simulation runs (~5&ndash;8 min), let&rsquo;s pivot straight into our pre-populated Cloud Console below!&rdquo;</em>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 4A: AGENT SIMULATION ==================== -->
+    <section id="sec-step4a">
+      <div class="sec-head">
+        <h2><span class="sec-badge sec-badge-demo">STEP 4</span>Walk Through Cloud Console &mdash; Pre-Populated Visual Talk-Track</h2>
+        <span class="sec-meta">All 11 annotated Console screenshots inline &middot; hover or click any badge/card to focus its connector</span>
+      </div>
+
+      <div class="chapter-banner chapter-sim">
+        <div class="chapter-top">
+          <span class="chapter-badge sim">STEP 4A &middot; PART 1: AGENT SIMULATION (CI / PRE-LAUNCH)</span>
+          <span class="chapter-meta">Slides 1&ndash;3 &middot; Generate Sessions, PR #1 FAIL vs PR #2 PASS &amp; Automatic Issue Clusters</span>
+        </div>
+        <p class="chapter-note">
+          <strong>Console location:</strong> inside <code>Agents &rarr; Evaluation</code>
+          (no separate &lsquo;Simulation&rsquo; sidebar button &mdash; <code>Starting prompt</code> +
+          <code>Conversation plan</code> + <code>Agent data</code> + <code>Top issue clusters</code>
+          <strong>IS Agent Simulation</strong>, created via <code>New experiment &rarr; Generate sessions</code> /
+          <code>Simulate sessions</code> or CI <code>user_simulator_config</code>).
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div class="launch-card fail">
+          <div><span class="tag tag-red">PR #1 &middot; MERGE BLOCKED</span> <span class="tag tag-amber">Exp {_esc(ctx['weak_exp_id'])}</span></div>
+          <div class="score-line" style="color:var(--red)">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool</div>
+          <div class="launch-desc"><strong>{ctx['cluster_count']} Failure Clusters:</strong><br />{clusters_pills}</div>
+          <div class="launch-actions">
+            <a class="btn btn-red btn-sm" href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">Open PR #1 FAIL &#8599;</a>
+            <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr1_fail'])}">Copy URL</button>
+          </div>
+        </div>
+        <div class="launch-card pass">
+          <div><span class="tag tag-green">PR #2 &middot; MERGE UNLOCKED</span> <span class="tag tag-blue">Exp {_esc(ctx['fixed_exp_id'])}</span></div>
+          <div class="score-line" style="color:var(--green)">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool</div>
+          <div class="launch-desc"><strong>{lift_ts_pts} lift</strong> across 12 scenarios &middot; <strong>0 Failure Clusters</strong> &middot; clears both CI gates (<code>0.80</code> / <code>0.85</code>).</div>
+          <div class="launch-actions">
+            <a class="btn btn-green btn-sm" href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">Open PR #2 PASS &#8599;</a>
+            <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr2_pass'])}">Copy URL</button>
+          </div>
+        </div>
+        <div class="launch-card neutral">
+          <div><span class="tag tag-blue">ALL EVALUATIONS</span> <span class="tag tag-purple">global</span></div>
+          <div class="score-line">Side-by-Side Runs</div>
+          <div class="launch-desc">Persisted CI &amp; PR runs tagged with <code>ENGINE_ID={eng}</code> &mdash; zero 5-minute wait during the meeting.</div>
+          <div class="launch-actions">
+            <a class="btn btn-primary btn-sm" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">All Evaluations &#8599;</a>
+            <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['evals_list'])}">Copy URL</button>
+          </div>
+        </div>
+      </div>
+
+      {sim_slides_html}
+    </section>
+
+    <!-- ==================== STEP 4B: AGENT OBSERVABILITY ==================== -->
+    <section id="sec-step4b">
+      <div class="chapter-banner chapter-obs">
+        <div class="chapter-top">
+          <span class="chapter-badge obs">STEP 4B &middot; PART 2: AGENT OBSERVABILITY (CD / LIVE RUNTIME &mdash; runtimeRevisions/{rev})</span>
+          <span class="chapter-meta">Slides 4&ndash;11 &amp; 8 Live Tabs &middot; Dashboard, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="launch-card neutral">
+          <div><span class="tag tag-blue">DASHBOARD</span> <span class="tag tag-green">rev {rev}</span></div>
+          <div style="font-weight:800;font-size:14.5px">Observability Dashboard</div>
+          <div class="launch-desc">Overview, Models (<code>{model}</code>), Tools, Usage, Logs, Revisions, Sessions &amp; Playground.</div>
+          <div class="launch-actions">
+            <a class="btn btn-primary btn-sm" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Dashboard &#8599;</a>
+            <a class="btn btn-sm" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Overview &#8599;</a>
+          </div>
+        </div>
+        <div class="launch-card neutral">
+          <div><span class="tag tag-purple">OTEL TRACES</span> <span class="tag tag-green">0 Leaks</span></div>
+          <div style="font-weight:800;font-size:14.5px">Traces Explorer</div>
+          <div class="launch-desc">DAG + Waterfall latency split &amp; surfaced <code>ORDER_SERVICE_503</code> tool error spans.</div>
+          <div class="launch-actions">
+            <a class="btn btn-primary btn-sm" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Traces &#8599;</a>
+            <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['traces'])}">Copy</button>
+          </div>
+        </div>
+        <div class="launch-card neutral">
+          <div><span class="tag tag-purple">TOPOLOGY</span> <span class="tag tag-amber">&lt;1h Window</span></div>
+          <div style="font-weight:800;font-size:14.5px">Registry &amp; Topology</div>
+          <div class="launch-desc">Auto-discovered <code>northstar-retail-returns</code> workload, live OTel edges &amp; Golden Signals.</div>
+          <div class="launch-actions">
+            <a class="btn btn-primary btn-sm" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Topology &#8599;</a>
+            <a class="btn btn-sm" href="{_esc(u['registry'])}" target="_blank" rel="noopener">Registry &#8599;</a>
+          </div>
+        </div>
+        <div class="launch-card neutral">
+          <div><span class="tag tag-green">MONITOR ACTIVE</span> <span class="tag tag-amber">Alert &lt;80</span></div>
+          <div style="font-weight:800;font-size:14.5px">Online Monitor &amp; Alert</div>
+          <div class="launch-desc">Monitor <code>{_esc(ctx['monitor_id'])}</code> wired to Quality Alert <code>{_esc(ctx['alert_id'])}</code> (&lt; 80/100).</div>
+          <div class="launch-actions">
+            <a class="btn btn-primary btn-sm" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Monitor &#8599;</a>
+            <a class="btn btn-sm" href="{_esc(u['alert'])}" target="_blank" rel="noopener">Alert &#8599;</a>
+          </div>
+        </div>
+      </div>
+
+      {obs_dashboard_slide}
+      {obs_subtab_cards}
+      {obs_rest_slides}
+      {obs_gov_cards}
+    </section>
+
+    <!-- ==================== PREP FOOTER ==================== -->
+    <section id="sec-prep" class="cheatsheet" style="margin-bottom:0">
+      <h2>PREP &middot; T-15m Warmup &amp; Live Demo URLs ({proj})</h2>
+      <div class="cheat-grid">
+        <div class="cheat-item">
+          <a href="{_esc(GITHUB_COMPARE_URL)}" target="_blank" rel="noopener">Open stage &rarr; prod PR &#8599;</a>
+          <div class="cheat-desc">GitHub Web Console compare page (Step 2)</div>
+        </div>
+        <div class="cheat-item">
+          <a href="{_esc(GITHUB_ACTIONS_URL)}" target="_blank" rel="noopener">GitHub Actions Feed &#8599;</a>
+          <div class="cheat-desc">CI ({_esc('47931923815')}) &amp; CD ({_esc('47931924162')})</div>
+        </div>
+        <div class="cheat-item">
+          <a href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">PR #1 FAIL (8752886613282914304) &#8599;</a>
+          <div class="cheat-desc">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool &middot; {ctx['cluster_count']} clusters</div>
+        </div>
+        <div class="cheat-item">
+          <a href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">PR #2 PASS (6074370734904311808) &#8599;</a>
+          <div class="cheat-desc">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool &middot; 0 clusters</div>
+        </div>
+        <div class="cheat-item">
+          <a href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Runtime Dashboard ({eng}) &#8599;</a>
+          <div class="cheat-desc">northstar-retail-returns &middot; runtimeRevisions/{rev}</div>
+        </div>
+        <div class="cheat-item">
+          <a href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitor ({_esc(ctx['monitor_id'])}) &#8599;</a>
+          <div class="cheat-desc"><a href="{_esc(u['alert'])}" target="_blank" rel="noopener">Drift Alert ({_esc(ctx['alert_id'])}) &#8599;</a> &lt; 80%</div>
+        </div>
+      </div>
+      <div class="cmd-box">
+        <code id="warmupCmd">{_esc(warmup_cmd)}</code>
+        <button class="btn btn-sm copy-btn" type="button" data-copy-id="warmupCmd">Copy T-15m Warmup</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-label="Full-size screenshot preview">
+    <img id="lightbox-img" src="" alt="Expanded screenshot" />
+  </div>
+  <div class="toast" id="toast">Copied to clipboard</div>
+
+  <script>
+    (function () {{
+      "use strict";
+      var SVG_NS = "http://www.w3.org/2000/svg";
+      var toast = document.getElementById("toast");
+      var toastTimer = null;
+
+      function notify(msg) {{
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {{ toast.classList.remove("show"); }}, 1600);
+      }}
+
+      function copyText(text) {{
+        if (navigator.clipboard && navigator.clipboard.writeText) {{
+          navigator.clipboard.writeText(text).then(
+            function () {{ notify("Copied to clipboard"); }},
+            function () {{ fallbackCopy(text); }}
+          );
+        }} else {{
+          fallbackCopy(text);
+        }}
+      }}
+
+      function fallbackCopy(text) {{
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {{ document.execCommand("copy"); notify("Copied to clipboard"); }}
+        catch (e) {{ notify("Select and copy manually"); }}
+        document.body.removeChild(ta);
+      }}
+
+      function buildBezierPath(x1, y1, x2, y2) {{
+        var dx = Math.max(28, (x2 - x1) * 0.5);
+        var cx1 = x1 + dx * 0.7;
+        var cx2 = x2 - dx * 0.6;
+        return (
+          "M " + x1.toFixed(1) + " " + y1.toFixed(1) +
+          " C " + cx1.toFixed(1) + " " + y1.toFixed(1) +
+          ", " + cx2.toFixed(1) + " " + y2.toFixed(1) +
+          ", " + x2.toFixed(1) + " " + y2.toFixed(1)
+        );
+      }}
+
+      function drawStageConnectors(stage) {{
+        var svg = stage.querySelector(".connector-svg");
+        if (!svg) return;
+        if (window.innerWidth <= 960) {{
+          svg.innerHTML = "";
+          return;
+        }}
+        var sRect = stage.getBoundingClientRect();
+        if (sRect.width <= 0 || sRect.height <= 0) return;
+
+        svg.setAttribute("viewBox", "0 0 " + sRect.width + " " + sRect.height);
+        svg.innerHTML = "";
+
+        var activeKey = stage.getAttribute("data-active") || "";
+        var anchors = stage.querySelectorAll("[data-anchor]");
+        for (var i = 0; i < anchors.length; i++) {{
+          var anchor = anchors[i];
+          var key = anchor.getAttribute("data-anchor");
+          var card = stage.querySelector('[data-card="' + key + '"]');
+          if (!card) continue;
+
+          var aRect = anchor.getBoundingClientRect();
+          var cRect = card.getBoundingClientRect();
+          if (aRect.width === 0 || cRect.width === 0) continue;
+
+          var x1 = aRect.right - sRect.left;
+          var y1 = (aRect.top + aRect.bottom) / 2 - sRect.top;
+          var x2 = cRect.left - sRect.left;
+          var y2 = (cRect.top + cRect.bottom) / 2 - sRect.top;
+
+          var isAct = activeKey && activeKey === key;
+          var path = document.createElementNS(SVG_NS, "path");
+          path.setAttribute("d", buildBezierPath(x1, y1, x2, y2));
+          path.setAttribute("data-conn", key);
+          path.setAttribute("class", isAct ? "conn-path is-active" : "conn-path");
+          svg.appendChild(path);
+
+          var d1 = document.createElementNS(SVG_NS, "circle");
+          d1.setAttribute("cx", x1.toFixed(1));
+          d1.setAttribute("cy", y1.toFixed(1));
+          d1.setAttribute("r", "3");
+          d1.setAttribute("data-conn", key);
+          d1.setAttribute("class", isAct ? "conn-dot is-active" : "conn-dot");
+          svg.appendChild(d1);
+
+          var d2 = document.createElementNS(SVG_NS, "circle");
+          d2.setAttribute("cx", x2.toFixed(1));
+          d2.setAttribute("cy", y2.toFixed(1));
+          d2.setAttribute("r", "3");
+          d2.setAttribute("data-conn", key);
+          d2.setAttribute("class", isAct ? "conn-dot is-active" : "conn-dot");
+          svg.appendChild(d2);
+        }}
+      }}
+
+      function setStageFocus(stage, key) {{
+        if (key) {{
+          stage.classList.add("has-focus");
+          stage.setAttribute("data-active", key);
+        }} else {{
+          stage.classList.remove("has-focus");
+          stage.removeAttribute("data-active");
+        }}
+        var items = stage.querySelectorAll("[data-anchor], [data-card], [data-conn]");
+        for (var i = 0; i < items.length; i++) {{
+          var el = items[i];
+          var elKey =
+            el.getAttribute("data-anchor") ||
+            el.getAttribute("data-card") ||
+            el.getAttribute("data-conn");
+          if (key && elKey === key) {{
+            el.classList.add("is-active");
+          }} else {{
+            el.classList.remove("is-active");
+          }}
+        }}
+      }}
+
+      function wireStage(stage) {{
+        var pinned = "";
+        var targets = stage.querySelectorAll("[data-anchor], [data-card]");
+        for (var i = 0; i < targets.length; i++) {{
+          (function (el) {{
+            var key = el.getAttribute("data-anchor") || el.getAttribute("data-card");
+            el.addEventListener("mouseenter", function () {{
+              if (!pinned) setStageFocus(stage, key);
+            }});
+            el.addEventListener("mouseleave", function () {{
+              if (!pinned) setStageFocus(stage, "");
+            }});
+            el.addEventListener("focus", function () {{
+              if (!pinned) setStageFocus(stage, key);
+            }});
+            el.addEventListener("blur", function () {{
+              if (!pinned) setStageFocus(stage, "");
+            }});
+            el.addEventListener("click", function (ev) {{
+              ev.stopPropagation();
+              pinned = pinned === key ? "" : key;
+              setStageFocus(stage, pinned);
+            }});
+          }})(targets[i]);
+        }}
+
+        var img = stage.querySelector(".shot-img");
+        if (img) {{
+          img.addEventListener("load", function () {{
+            drawStageConnectors(stage);
+          }});
+        }}
+        if (typeof ResizeObserver !== "undefined") {{
+          var ro = new ResizeObserver(function () {{
+            drawStageConnectors(stage);
+          }});
+          ro.observe(stage);
+        }}
+        drawStageConnectors(stage);
+      }}
+
+      function initAll() {{
+        var stages = document.querySelectorAll(".slide-stage");
+        for (var i = 0; i < stages.length; i++) {{
+          wireStage(stages[i]);
+        }}
+        window.addEventListener("resize", function () {{
+          for (var j = 0; j < stages.length; j++) {{
+            drawStageConnectors(stages[j]);
+          }}
+        }});
+        window.addEventListener("load", function () {{
+          for (var j = 0; j < stages.length; j++) {{
+            drawStageConnectors(stages[j]);
+          }}
+        }});
+
+        document.addEventListener("click", function (ev) {{
+          var btn = ev.target && ev.target.closest ? ev.target.closest("[data-copy-text],[data-copy-id]") : null;
+          if (!btn) return;
+          if (btn.hasAttribute("data-copy-text")) {{
+            copyText(btn.getAttribute("data-copy-text"));
+          }} else {{
+            var target = document.getElementById(btn.getAttribute("data-copy-id"));
+            if (target) copyText(target.textContent);
+          }}
+        }});
+
+        var lb = document.getElementById("lightbox");
+        var lbImg = document.getElementById("lightbox-img");
+        var imgs = document.querySelectorAll('img[data-zoomable="true"]');
+        for (var k = 0; k < imgs.length; k++) {{
+          imgs[k].addEventListener("click", function (ev) {{
+            lbImg.src = ev.currentTarget.src;
+            lb.classList.add("open");
+          }});
+        }}
+        if (lb) {{
+          lb.addEventListener("click", function () {{
+            lb.classList.remove("open");
+          }});
+        }}
+        document.addEventListener("keydown", function (ev) {{
+          if (ev.key === "Escape" && lb) {{
+            lb.classList.remove("open");
+          }}
+        }});
+      }}
+
+      if (document.readyState === "loading") {{
+        document.addEventListener("DOMContentLoaded", initAll);
+      }} else {{
+        initAll();
+      }}
+    }})();
+  </script>
+</body>
+</html>
+"""
+
+
+def _ensure_symlink(link_path: Path, target_path: Path) -> None:
+    rel_target = os.path.relpath(target_path, link_path.parent)
+    if link_path.is_symlink() or link_path.exists():
+        link_path.unlink()
+    link_path.symlink_to(rel_target)
+
+
+def main() -> int:
+    snapshot_path = PROJECT_ROOT / "artifacts" / "live_observability_snapshot.json"
+    ctx = wr.collect_guide_context(snapshot_path)
+    html_text = build_v2_html(ctx)
+
+    HTML_OUT.parent.mkdir(parents=True, exist_ok=True)
+    HTML_OUT.write_text(html_text, encoding="utf-8")
+    _ensure_symlink(HTML_SYMLINK, HTML_OUT)
+
+    size = HTML_OUT.stat().st_size
+    print(f"[ok] Wrote {HTML_OUT} ({size:,} bytes / {size / (1024 * 1024):.2f} MB)")
+    print(f"[ok] Symlinked {HTML_SYMLINK} -> {HTML_SYMLINK.readlink()}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

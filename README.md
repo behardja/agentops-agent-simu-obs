@@ -33,9 +33,15 @@ agy "Using the agy-customizations skill, create skills/vip-expedited-exchange/SK
 git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage
 ```
 
-### 2. Submit a PR (`stage` → `prod`, No Merge Needed!)
+### 2. Open the `stage` → `prod` PR in GitHub Console (No Merge Needed!)
 
-Open a pull request from `stage` into `prod`—simply submitting the PR triggers **`CI — Agent Simulation Gate`** automatically (no merge needed for the demo):
+Open the one-click compare page in the GitHub Web Console:
+
+- **Open PR in GitHub Console:** [`https://github.com/behardja/agentops-agent-simu-obs/compare/prod...stage?expand=1`](https://github.com/behardja/agentops-agent-simu-obs/compare/prod...stage?expand=1)
+  1. Verify the branch selector shows **`base: prod` ← `compare: stage`**.
+  2. Click **Create pull request** — **no merge needed** for the demo! Opening the PR triggers **`CI — Agent Simulation Gate`** automatically.
+
+*(CLI fallback if you prefer the terminal:)*
 
 ```bash
 gh pr create --base prod --head stage \
@@ -81,9 +87,10 @@ While CI runs in the background, walk customers directly through the live, pre-p
 
 ## Presenter Guides & Reference Docs
 
-- **[Concise Cloud Console Talk-Track — HTML (`docs/console_talk_track.html`)](docs/console_talk_track.html):** Teleprompter-style annotated walkthrough of all 17 Cloud Console views with pixel-accurate red callouts and clickable links.
+- **[Unified Live Demo Walkthrough v2 (`docs/demo_walkthrough_v2.html`)](docs/demo_walkthrough_v2.html):** All-in-one offline master deck combining the 4-step GitHub CI/CD workflow with all 11 side-column annotated Console screenshots (41 interactive SVG Bezier connectors) and all 17 Console topics.
+- **[Concise Cloud Console Talk-Track — HTML (`docs/console_talk_track.html`)](docs/console_talk_track.html):** Teleprompter-style annotated walkthrough of all 17 Cloud Console views with side-column SVG connectors and clickable links.
 - **[Cloud Console Talk-Track — 12-Page PDF (`docs/console_talk_track.pdf`)](docs/console_talk_track.pdf):** Printable landscape executive slide deck with annotated Console screenshots and clickable URLs.
-- **[Interactive Demo Walkthrough (`docs/demo_walkthrough_report.html`)](docs/demo_walkthrough_report.html):** Self-contained offline HTML report with architecture diagrams, prompt diffs, weak vs. fixed simulation scores, real traces, and click script.
+- **[Interactive Demo Walkthrough (`docs/demo_walkthrough_report.html`)](docs/demo_walkthrough_report.html):** Lightweight `<45 KB` offline HTML presenter quick-sheet with copyable CLI commands, prompt diffs, scores, and click script.
 - **[Dry-Run Notes & Runbook (`DRY_RUN_NOTES.md`)](DRY_RUN_NOTES.md):** Verified resource IDs, direct Console URLs, acceptance gate output, and pre-meeting warmup checklist.
 
 ---
