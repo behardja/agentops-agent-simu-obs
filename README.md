@@ -1,116 +1,135 @@
 # Northstar Retail — AgentOps Simulation & Observability Demo
 
-End-to-end Google Cloud Agent Platform demo illustrating the **CI = Agent Simulation → CD = Agent Observability** lifecycle for a multi-turn **Retail Order & Returns Assistant** (**Northstar Retail** — fictional brand, synthetic deterministic mock data).
+End-to-end Google Cloud Agent Platform demo illustrating the **CI = Agent Simulation → CD = Agent Observability** lifecycle for a multi-turn **Retail Order & Returns Assistant** (`northstar-retail-returns`, powered by `gemini-4-hydrogen` on Agent Engine).
 
-## Overview
+---
 
-- **Agent (`app/`):** ADK 2.x `LlmAgent` (`gemini-4-hydrogen` routed via the `global` endpoint with `Gemini(client_kwargs={"location": "global"})`) with 3 deterministic mock tools (`lookup_order`, `check_inventory`, `process_return`) and a deliberate `weak` vs `fixed` prompt policy contrast (`app/prompts/`).
-- **CI — Agent Simulation Gate (`scripts/run_ci_simulation.py`, `scripts/prepopulate_simulation.py`):** Evaluates 12 multi-turn customer personas (`eval/scenarios.json`, max 5 turns) via the `agentplatform` SDK (`run_inference`, `evaluate`, `generate_loss_clusters`, `create_evaluation_run`) with `MULTI_TURN_TASK_SUCCESS` (`>= 0.80`) and `MULTI_TURN_TOOL_USE_QUALITY` (`>= 0.85`) gates, Automatic Loss Analysis (Failure Clusters), and Cloud Console persistence.
-- **CD — Agent Runtime & Observability (`deployment/`, `observability/`, `scripts/`):** Deploys to Agent Runtime (`identity_type=AGENT_IDENTITY`) with OpenTelemetry GenAI instrumentation (`EVENT_ONLY`, `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false`), auto-registers in Agent Registry + Topology, configures a `v1beta1` Online Monitor (`final_response_quality_v1`, `tool_use_quality_v1`, `safety_v1`), creates a Cloud Monitoring Quality Drift Alert (`ALIGN_PERCENTILE_50` on `aiplatform.googleapis.com/online_evaluator/scores`), and warms multi-turn traffic (healthy, policy-edge, and deliberate `ORDER_SERVICE_503` / `INVENTORY_503` tool-error sessions).
+## Branch Strategy & CI/CD Flow
+
+| Branch | Purpose | Automation Triggered |
+|---|---|---|
+| **`stage`** | Active feature integration & pre-launch PRs | PRs into `stage` run **`CI — Agent Simulation Gate`** (unit tests + 12 multi-turn synthetic shoppers + Cloud Console persistence + PR comment). |
+| **`prod`** | Production release branch | PRs into `prod` run the CI Simulation Gate; pushes/merges to `prod` run **`CD — Deploy Runtime & Reconcile Observability`** (Agent Runtime deploy + Online Monitor reconciliation + smoke traffic). |
+| **`main`** | Default reference branch | Keeps demo docs, workflows, and baseline configuration aligned with `stage` and `prod`. |
+
+All GitHub Actions workflows authenticate to GCP project `sandbox-401718` via **keyless Workload Identity Federation (WIF)**—no static service-account JSON keys.
+
+---
+
+## Live Demo Workflow (4 Steps)
+
+Designed so you can demonstrate a real developer workflow live while immediately walking customers through pre-populated Cloud Console results with **zero waiting**.
+
+### 1. Add a Skill to the Agent via AGY CLI
+
+Check out a short-lived feature branch from `stage` and use **AGY CLI** (`agy`) to add a new skill under `skills/` (or refine [`skills/returns-policy/SKILL.md`](skills/returns-policy/SKILL.md)):
+
+```bash
+git checkout stage && git pull origin stage
+git checkout -b feat/add-vip-skill stage
+
+# Example AGY CLI prompt to scaffold a new agent skill:
+agy "Create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange policy for Northstar Retail that preserves our 30-day window, final-sale exclusion, and >\$250 supervisor escalation rules."
+```
+
+### 2. Submit a PR (Just Submit — No Merge Needed!)
+
+Commit the skill change and open a pull request targeting `stage`—simply opening the PR fires the Agent Simulation Gate automatically:
+
+```bash
+git add skills/
+git commit -m "Add VIP return policy skill"
+git push -u origin feat/add-vip-skill
+
+gh pr create \
+  --base stage \
+  --title "Add VIP return policy skill" \
+  --body "Adds VIP expedited exchange skill under skills/ for CI simulation verification."
+```
+
+*(To demonstrate production promotion from staging, you can also open a PR from `stage` → `prod`: `gh pr create --base prod --head stage --title "Promote validated returns policy to prod"`.)*
+
+### 3. Watch CI Turn On via GitHub Actions
+
+Open the live Actions feed right after submitting the PR:
+
+- **GitHub Actions Runs:** [`https://github.com/behardja/agentops-agent-simu-obs/actions`](https://github.com/behardja/agentops-agent-simu-obs/actions)
+
+**What happens automatically inside [`CI — Agent Simulation Gate`](.github/workflows/ci_simulation_gate.yml):**
+1. Authenticates cleanly to `sandbox-401718` via keyless **WIF** (`github-actions-pool` / `github-agentops-ci`).
+2. Runs the 26 deterministic tool & agent unit tests (`uv run pytest tests/test_tools.py -v`).
+3. Simulates **12 multi-turn synthetic customer personas** (`eval/scenarios.json`) against `gemini-4-hydrogen` (`global`), scores `MULTI_TURN_TASK_SUCCESS` (`>= 0.80`) and `MULTI_TURN_TOOL_USE_QUALITY` (`>= 0.85`), runs Automatic Loss Analysis (Failure Clusters), persists the run to Cloud Console, and posts a PR comment with metrics, clusters, and direct Console links.
+
+### 4. Walk Through Cloud Console (Pre-Populated Links — Zero Waiting)
+
+While CI runs in the background, walk customers directly through the live, pre-populated Cloud Console pages in `sandbox-401718`:
+
+#### Pre-Launch Evaluation & Agent Simulation (Demo 1)
+
+| Console View | What It Proves | Direct Link |
+|---|---|---|
+| **All Evaluations (`global`)** | Experiment history & side-by-side CI gate runs | [Open Evaluations](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global?project=sandbox-401718) |
+| **PR #1 FAIL (`weak` policy)** | **`59.2%`** Task Success · **`81.2%`** Tool Use · **4 Failure Clusters** (CI Gate Blocked) | [Open Exp `8752886613282914304`](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/8752886613282914304?project=sandbox-401718) |
+| **PR #2 PASS (`fixed` policy)** | **`100.0%`** Task Success (**+40.8 pts**) · **`94.4%`** Tool Use · **0 Failure Clusters** (CI Gate Passed) | [Open Exp `6074370734904311808`](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/6074370734904311808?project=sandbox-401718) |
+
+#### Production Agent Observability (Demo 2)
+
+| Console View | What It Proves | Direct Link |
+|---|---|---|
+| **Runtime Dashboard (`northstar-retail-returns`)** | Overview KPIs, `runtimeRevisions/3`, Models (`gemini-4-hydrogen`), Tools, Usage, Logs, Identity, Security, Sessions, Playground & Memories | [Open Dashboard (`2305525525231173632`)](https://console.cloud.google.com/vertex-ai/agents/agent-engines/locations/us-central1/agent-engines/2305525525231173632/dashboard?project=sandbox-401718) |
+| **Traces Explorer** | Session / Trace / Span views, Execution DAG, Waterfall latency split, PII-safe spans, and surfaced 503 tool errors | [Open Traces](https://console.cloud.google.com/traces/explorer;query=service.name%3D%222305525525231173632%22?project=sandbox-401718) |
+| **Agent Registry** | Auto-registered Agent Engine workload with dedicated `AGENT_IDENTITY` | [Open Registry](https://console.cloud.google.com/agent-registry/agents/us-central1/agentregistry-00000000-0000-0000-eafb-0935f37a4489?project=sandbox-401718) |
+| **Agent Topology** | Auto-discovered agent node, live OTel dependency edges, App Hub & Golden Signals | [Open Topology](https://console.cloud.google.com/agent-platform/topology?project=sandbox-401718) |
+| **Online Monitor** | Continuous post-launch trace scoring (`final_response_quality_v1`, `tool_use_quality_v1`, `safety_v1`) | [Open Online Monitors (`996808445648699392`)](https://console.cloud.google.com/agent-platform/agent-evaluation/online-monitors?project=sandbox-401718) |
+| **Quality Drift Alert** | Cloud Monitoring alert firing when median online quality drops `< 80/100` | [Open Alert Policy (`1199465423024850191`)](https://console.cloud.google.com/monitoring/alerting/policies/1199465423024850191?project=sandbox-401718) |
+
+---
+
+## Presenter Guides & Reference Docs
+
+- **[Concise Cloud Console Talk-Track — HTML (`docs/console_talk_track.html`)](docs/console_talk_track.html):** Teleprompter-style annotated walkthrough of all 17 Cloud Console views with pixel-accurate red callouts and clickable links.
+- **[Cloud Console Talk-Track — 12-Page PDF (`docs/console_talk_track.pdf`)](docs/console_talk_track.pdf):** Printable landscape executive slide deck with annotated Console screenshots and clickable URLs.
+- **[Interactive Demo Walkthrough (`docs/demo_walkthrough_report.html`)](docs/demo_walkthrough_report.html):** Self-contained offline HTML report with architecture diagrams, prompt diffs, weak vs. fixed simulation scores, real traces, and click script.
+- **[Dry-Run Notes & Runbook (`DRY_RUN_NOTES.md`)](DRY_RUN_NOTES.md):** Verified resource IDs, direct Console URLs, acceptance gate output, and pre-meeting warmup checklist.
+
+---
 
 ## Repository Layout
 
 ```text
 .
+├── .github/workflows/
+│   ├── ci_simulation_gate.yml            # PR / dispatch CI gate: pytest + 12-scenario simulation + Console run
+│   └── cd_deploy_observe.yml             # prod push CD: Agent Runtime deploy + Online Monitor reconcile + smoke test
+├── skills/
+│   └── returns-policy/SKILL.md           # Agent Skill defining Northstar Retail's 4-rule return policy
 ├── app/
-│   ├── agent.py                          # Root LlmAgent, build_agent() factory & billing-label callback
-│   ├── prompts/
-│   │   ├── weak_instruction.txt          # Deliberate buggy policy (PR #1 -> CI FAIL)
-│   │   └── fixed_instruction.txt         # Strict verified policy (PR #2 -> CI PASS)
-│   └── tools/
-│       └── retail_tools.py               # lookup_order, check_inventory, process_return + mock DB
-├── eval/
-│   ├── environment_context.txt           # Ground-truth orders, SKUs, inventory & return policy rules
-│   ├── scenarios.json                    # 12 deterministic multi-turn customer personas
-│   └── criteria.json                     # Metric definitions & CI pass thresholds
-├── tests/
-│   ├── test_tools.py                     # Deterministic unit tests (26 tests)
-│   └── eval/eval_config.yaml             # Evaluation metrics & gate thresholds
-├── deployment/
-│   ├── deploy_runtime.py                 # agentplatform.Client().runtimes.create/update (AGENT_IDENTITY)
-│   └── terraform/                        # Scaffolded Terraform deployment modules
-├── observability/
-│   ├── online_monitor.json               # v1beta1 onlineEvaluators request template
-│   └── quality_alert.yaml                # Cloud Monitoring alert policy (ALIGN_PERCENTILE_50, 0-100 scale)
-├── scripts/
-│   ├── run_ci_simulation.py              # CI gate: simulate -> grade -> Failure Clusters -> Console run
-│   ├── prepopulate_simulation.py         # Persist FAIL + PASS runs to Cloud Console (Path A & Path B)
-│   ├── setup_online_monitor.py           # Idempotent v1beta1 Online Monitor + Alert Policy setup
-│   ├── prepopulate_observability.py      # Multi-turn live traffic generator (healthy / edge / error)
-│   ├── verify_demo_ready.py              # Automated 10-point acceptance verification gate
-│   └── generate_walkthrough_report.py    # Offline interactive HTML walkthrough report generator
-├── docs/
-│   ├── demo_build_plan.md                # Full architecture & demo build plan
-│   └── demo_walkthrough_report.html      # Self-contained offline interactive demo walkthrough report
-├── DRY_RUN_NOTES.md                      # Live dry-run findings, resource IDs, Console URLs & runbook
-├── pyproject.toml
-├── uv.lock
+│   ├── agent.py                          # ADK 2.x LlmAgent (gemini-4-hydrogen @ global) & billing-label callback
+│   ├── prompts/                          # weak_instruction.txt (PR #1 FAIL) vs fixed_instruction.txt (PR #2 PASS)
+│   └── tools/retail_tools.py             # Deterministic mock lookup_order, check_inventory, process_return
+├── eval/                                 # 12 multi-turn scenarios, environment context & rubric criteria
+├── deployment/deploy_runtime.py          # Agent Runtime deploy/update (AGENT_IDENTITY + OTel telemetry)
+├── observability/                        # v1beta1 Online Monitor template & Cloud Monitoring drift alert YAML
+├── scripts/                              # CI simulation gate, prepopulation, monitor setup, verify & doc generators
+├── tests/test_tools.py                   # 26 deterministic unit tests
+├── docs/                                 # Talk-track HTML/PDF, walkthrough HTML report & build plan
+├── DRY_RUN_NOTES.md                      # Live IDs, Console links & presenter runbook
+├── pyproject.toml & uv.lock
 └── Dockerfile
 ```
 
-## Documentation & Reports
+---
 
-- **[Interactive Demo Walkthrough (`docs/demo_walkthrough_report.html`)](docs/demo_walkthrough_report.html):** Self-contained offline HTML report with architecture diagrams, prompt diffs, weak vs fixed simulation scores and multi-turn transcripts, real Cloud Trace waterfalls, Agent Topology graph, live Online Monitor metrics, and click script.
-- **[Dry-Run Notes & Runbook (`DRY_RUN_NOTES.md`)](DRY_RUN_NOTES.md):** Verified GCP resource IDs, direct Cloud Console links, empirical dry-run findings, acceptance gate results, and live warmup schedule.
-- **[Build Plan (`docs/demo_build_plan.md`)](docs/demo_build_plan.md):** End-to-end architecture, environment prerequisites, CI/CD design, and 12-minute live click script.
-
-## Quickstart
-
-### 1. Install Dependencies & Run Unit Tests
+## Local Quickstart & T-15m Warmup
 
 ```bash
-uv sync
+# Install locked dependencies & run deterministic unit tests (26/26)
+uv sync --frozen
 uv run pytest tests/test_tools.py -v
-```
 
-### 2. Configure Environment Variables
+# T-15m pre-demo warmup (populates fresh <1h Topology edges, Traces & Dashboard charts)
+uv run python scripts/prepopulate_observability.py --sessions 10
 
-Export the required project variables (or source a local gitignored `.env.demo`):
-
-```bash
-export GCP_PROJECT_ID="<YOUR_GCP_PROJECT_ID>"
-export GCP_REGION="us-central1"
-export EVAL_REGION="global"
-export GOOGLE_CLOUD_PROJECT="${GCP_PROJECT_ID}"
-export GOOGLE_CLOUD_LOCATION="${GCP_REGION}"
-export GOOGLE_GENAI_USE_ENTERPRISE="True"
-export DEMO_BUCKET="gs://${GCP_PROJECT_ID}-agentops-demo"
-export AGENT_DISPLAY_NAME="northstar-retail-returns"
-export MODEL_NAME="gemini-4-hydrogen"
-export MODEL_LOCATION="global"
-```
-
-### 3. Run Local CI Simulation Gate (FAIL vs PASS)
-
-```bash
-# Weak policy (expected exit 1 + Failure Clusters)
-uv run python scripts/run_ci_simulation.py \
-  --prompt-variant weak \
-  --min-task-success 0.80 \
-  --min-tool-use 0.85
-
-# Fixed policy (expected exit 0)
-uv run python scripts/run_ci_simulation.py \
-  --prompt-variant fixed \
-  --min-task-success 0.80 \
-  --min-tool-use 0.85
-```
-
-### 4. Deploy to Agent Runtime, Setup Observability & Warm Traffic
-
-```bash
-# Deploy fixed agent with OTel GenAI telemetry + AGENT_IDENTITY
-uv run python deployment/deploy_runtime.py
-
-# Persist FAIL & PASS simulation runs to Cloud Console
-uv run python scripts/prepopulate_simulation.py
-
-# Create / reconcile v1beta1 Online Monitor and Quality Drift Alert
-uv run python scripts/setup_online_monitor.py --reconcile
-
-# Warm live multi-turn observability traffic (healthy + policy-edge + error sessions)
-uv run python scripts/prepopulate_observability.py --sessions 25 --concurrency 3
-
-# Run automated acceptance gate
+# Optional: verify all live GCP demo resources before a customer session
 uv run python scripts/verify_demo_ready.py
 ```

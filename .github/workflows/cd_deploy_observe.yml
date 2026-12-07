@@ -1,0 +1,117 @@
+name: CD — Deploy Runtime & Reconcile Observability
+
+on:
+  push:
+    branches:
+      - prod
+    paths:
+      - "app/**"
+      - "skills/**"
+      - "deployment/**"
+      - "observability/**"
+      - "pyproject.toml"
+      - "Dockerfile"
+  workflow_dispatch:
+    inputs:
+      prompt_variant:
+        description: "Prompt variant to deploy to Agent Runtime"
+        required: true
+        default: "fixed"
+        type: choice
+        options:
+          - fixed
+          - weak
+      smoke_sessions:
+        description: "Number of post-deploy multi-turn smoke sessions"
+        required: false
+        default: "3"
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cd-deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-observe:
+    name: Deploy Agent Runtime + Reconcile Online Monitor
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      EVAL_REGION: ${{ vars.EVAL_REGION }}
+      GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      GOOGLE_CLOUD_LOCATION: us-central1
+      GOOGLE_GENAI_USE_ENTERPRISE: "True"
+      MODEL_NAME: ${{ vars.MODEL_NAME }}
+      MODEL_LOCATION: ${{ vars.MODEL_LOCATION }}
+      DEMO_BUCKET: ${{ vars.DEMO_BUCKET }}
+      AGENT_DISPLAY_NAME: ${{ vars.AGENT_DISPLAY_NAME }}
+      AGENT_RUNTIME_NAME: ${{ vars.AGENT_RUNTIME_NAME }}
+      ENGINE_ID: ${{ vars.ENGINE_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: |
+          uv python install 3.12
+          uv sync --frozen --python 3.12
+
+      - name: Authenticate to Google Cloud (keyless WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Deploy or update Agent Runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          VARIANT="${{ inputs.prompt_variant || 'fixed' }}"
+          uv run python deployment/deploy_runtime.py --prompt-variant "${VARIANT}"
+
+      - name: Reconcile Online Monitor and Quality Drift Alert
+        run: uv run python scripts/setup_online_monitor.py --reconcile
+
+      - name: Run post-deploy observability smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          SESSIONS="${{ inputs.smoke_sessions || '3' }}"
+          uv run python scripts/prepopulate_observability.py \
+            --runtime-name "${AGENT_RUNTIME_NAME}" \
+            --sessions "${SESSIONS}" \
+            --concurrency 1
+
+      - name: Write deployment summary
+        if: always()
+        shell: bash
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ## CD — Agent Runtime Deployed & Observability Reconciled
+
+          - **Agent:** \`${AGENT_DISPLAY_NAME}\` (\`${ENGINE_ID}\`)
+          - **Region / Model:** \`${GCP_REGION}\` / \`${MODEL_NAME}\` (\`${MODEL_LOCATION}\`)
+          - **Runtime Dashboard:** [Open in Cloud Console](https://console.cloud.google.com/vertex-ai/agents/agent-engines/locations/${GCP_REGION}/agent-engines/${ENGINE_ID}/dashboard?project=${GCP_PROJECT_ID})
+          - **Traces Explorer:** [Open in Cloud Console](https://console.cloud.google.com/traces/explorer;query=service.name%3D%22${ENGINE_ID}%22?project=${GCP_PROJECT_ID})
+          - **Agent Topology:** [Open in Cloud Console](https://console.cloud.google.com/agent-platform/topology?project=${GCP_PROJECT_ID})
+          - **Online Monitors:** [Open in Cloud Console](https://console.cloud.google.com/agent-platform/agent-evaluation/online-monitors?project=${GCP_PROJECT_ID})
+          EOF
