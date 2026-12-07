@@ -24,12 +24,12 @@ Designed so you can demonstrate a real developer workflow live while immediately
 
 Check out `stage`, use **AGY CLI** (`agy`) with its built-in `agy-customizations` skill to scaffold a new skill under `skills/` (or refine [`skills/returns-policy/SKILL.md`](skills/returns-policy/SKILL.md)), and push directly to `stage`:
 
+> **What is a VIP Return Skill?** A VIP Return Skill is a modular `SKILL.md` capability pack that teaches the shopping agent loyalty-tier perks—like extended return windows or expedited exchanges—without rewriting the core agent code, while CI Agent Simulation verifies it doesn't break baseline guardrails like final-sale or >$250 approvals.
+
 ```bash
+cd ~/@ME/agentops-sim/agentops-mod-agent-simulation
 git checkout stage && git pull origin stage
-
-# Example AGY CLI prompt (uses built-in agy-customizations skill to scaffold & validate SKILL.md):
-agy "Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange policy for Northstar Retail that preserves our 30-day window, final-sale exclusion, and >\$250 supervisor escalation rules."
-
+agy --model gemini-4-hydrogen-low --mode accept-edits -p 'Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.'
 git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage
 ```
 
@@ -133,4 +133,8 @@ uv run python scripts/prepopulate_observability.py --sessions 10
 
 # Optional: verify all live GCP demo resources before a customer session
 uv run python scripts/verify_demo_ready.py
+
+# Reset `stage` cleanly back to `origin/prod` between demo rehearsals:
+cd ~/@ME/agentops-sim/agentops-mod-agent-simulation
+git checkout stage && git reset --hard origin/prod && git push --force-with-lease origin stage
 ```

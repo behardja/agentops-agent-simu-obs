@@ -1001,19 +1001,20 @@
     <section id="sec-step1">
       <div class="sec-head">
         <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Push a New Skill to <code>stage</code> (AGY CLI)</h2>
-        <span class="sec-meta">Direct push to stage &middot; agy + built-in agy-customizations skill</span>
+        <span class="sec-meta">Direct push to stage &middot; agy --model gemini-4-hydrogen-low --mode accept-edits</span>
       </div>
       <div class="card">
-        <div class="cmd-label">Checkout <code>stage</code>, scaffold a skill under <code>skills/</code> with <code>agy</code>, and push to <code>stage</code> <span class="tag tag-green">AGY CLI</span></div>
+        <div class="cmd-label">Checkout <code>stage</code>, scaffold a skill under <code>skills/</code> via AGY CLI (<code>agy</code> + built-in <code>agy-customizations</code> skill), and push to <code>stage</code> <span class="tag tag-green">AGY CLI</span></div>
         <div class="cmd-multi">
-          <pre id="cmdStep1">git checkout stage &amp;&amp; git pull origin stage
-agy &quot;Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves Northstar Retail&#x27;s 30-day window, final-sale exclusion, and &gt;$250 supervisor escalation rules.&quot;
+          <pre id="cmdStep1">cd ~/@ME/agentops-sim/agentops-mod-agent-simulation
+git checkout stage &amp;&amp; git pull origin stage
+agy --model gemini-4-hydrogen-low --mode accept-edits -p &#x27;Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and &gt;$250 supervisor escalation rules.&#x27;
 git add skills/ &amp;&amp; git commit -m &quot;Add VIP return policy skill&quot; &amp;&amp; git push origin stage</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1">Copy</button>
         </div>
-        <p style="margin:0;font-size:13.2px;color:var(--muted);font-style:italic">
-          &ldquo;We author a new policy skill under <code>skills/</code> with AGY CLI and push straight to <code>stage</code> &mdash; keeping agent behavior versioned right beside code.&rdquo;
-        </p>
+        <div class="cue-strip" style="margin-top:8px">
+          <strong>What is a VIP Return Skill?</strong> <em>&ldquo;A VIP Return Skill is a modular <code>SKILL.md</code> capability pack that teaches the shopping agent loyalty-tier perks&mdash;like extended return windows or expedited exchanges&mdash;without rewriting the core agent code, while CI Agent Simulation verifies it doesn&rsquo;t break baseline guardrails like final-sale or &gt;$250 approvals.&rdquo;</em>
+        </div>
       </div>
     </section>
 
@@ -2109,6 +2110,11 @@ git add skills/ &amp;&amp; git commit -m &quot;Add VIP return policy skill&quot;
       <div class="cmd-box">
         <code id="warmupCmd">uv run python scripts/prepopulate_observability.py --sessions 10</code>
         <button class="btn btn-sm copy-btn" type="button" data-copy-id="warmupCmd">Copy T-15m Warmup</button>
+      </div>
+      <div class="cmd-multi" style="margin-top:10px;margin-bottom:0;background:#020617;border:1px solid rgba(255,255,255,0.14);color:#FDE68A">
+        <pre id="resetStageCmd">cd ~/@ME/agentops-sim/agentops-mod-agent-simulation
+git checkout stage &amp;&amp; git reset --hard origin/prod &amp;&amp; git push --force-with-lease origin stage</pre>
+        <button class="btn btn-sm copy-btn" type="button" data-copy-id="resetStageCmd">Copy Reset stage</button>
       </div>
     </section>
   </main>

@@ -32,7 +32,8 @@ if str(SCRIPT_DIR) not in sys.path:
 import generate_talk_track as tt  # noqa: E402
 import generate_walkthrough_report as wr  # noqa: E402
 
-HTML_OUT = PROJECT_ROOT / "artifacts" / "demo_walkthrough_v2.html"
+DOCS_OUT = PROJECT_ROOT / "docs" / "demo_walkthrough_v2.html"
+ARTIFACTS_OUT = PROJECT_ROOT / "artifacts" / "demo_walkthrough_v2.html"
 HTML_SYMLINK = WORKSPACE_ROOT / "demo_walkthrough_v2.html"
 
 GITHUB_REPO = "behardja/agentops-agent-simu-obs"
@@ -192,10 +193,16 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     )
 
     cmd_step1 = (
+        "cd ~/@ME/agentops-sim/agentops-mod-agent-simulation\n"
         "git checkout stage && git pull origin stage\n"
-        'agy "Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill '
-        'that preserves Northstar Retail\'s 30-day window, final-sale exclusion, and >$250 supervisor escalation rules."\n'
+        "agy --model gemini-4-hydrogen-low --mode accept-edits -p "
+        "'Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill "
+        "that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.'\n"
         'git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage'
+    )
+    cmd_reset_stage = (
+        "cd ~/@ME/agentops-sim/agentops-mod-agent-simulation\n"
+        "git checkout stage && git reset --hard origin/prod && git push --force-with-lease origin stage"
     )
     cmd_step2_cli = (
         "gh pr create --base prod --head stage \\\n"
@@ -1233,17 +1240,17 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     <section id="sec-step1">
       <div class="sec-head">
         <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Push a New Skill to <code>stage</code> (AGY CLI)</h2>
-        <span class="sec-meta">Direct push to stage &middot; agy + built-in agy-customizations skill</span>
+        <span class="sec-meta">Direct push to stage &middot; agy --model gemini-4-hydrogen-low --mode accept-edits</span>
       </div>
       <div class="card">
-        <div class="cmd-label">Checkout <code>stage</code>, scaffold a skill under <code>skills/</code> with <code>agy</code>, and push to <code>stage</code> <span class="tag tag-green">AGY CLI</span></div>
+        <div class="cmd-label">Checkout <code>stage</code>, scaffold a skill under <code>skills/</code> via AGY CLI (<code>agy</code> + built-in <code>agy-customizations</code> skill), and push to <code>stage</code> <span class="tag tag-green">AGY CLI</span></div>
         <div class="cmd-multi">
           <pre id="cmdStep1">{_esc(cmd_step1)}</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1">Copy</button>
         </div>
-        <p style="margin:0;font-size:13.2px;color:var(--muted);font-style:italic">
-          &ldquo;We author a new policy skill under <code>skills/</code> with AGY CLI and push straight to <code>stage</code> &mdash; keeping agent behavior versioned right beside code.&rdquo;
-        </p>
+        <div class="cue-strip" style="margin-top:8px">
+          <strong>What is a VIP Return Skill?</strong> <em>&ldquo;A VIP Return Skill is a modular <code>SKILL.md</code> capability pack that teaches the shopping agent loyalty-tier perks&mdash;like extended return windows or expedited exchanges&mdash;without rewriting the core agent code, while CI Agent Simulation verifies it doesn&rsquo;t break baseline guardrails like final-sale or &gt;$250 approvals.&rdquo;</em>
+        </div>
       </div>
     </section>
 
@@ -1477,6 +1484,10 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       <div class="cmd-box">
         <code id="warmupCmd">{_esc(warmup_cmd)}</code>
         <button class="btn btn-sm copy-btn" type="button" data-copy-id="warmupCmd">Copy T-15m Warmup</button>
+      </div>
+      <div class="cmd-multi" style="margin-top:10px;margin-bottom:0;background:#020617;border:1px solid rgba(255,255,255,0.14);color:#FDE68A">
+        <pre id="resetStageCmd">{_esc(cmd_reset_stage)}</pre>
+        <button class="btn btn-sm copy-btn" type="button" data-copy-id="resetStageCmd">Copy Reset stage</button>
       </div>
     </section>
   </main>
@@ -1723,16 +1734,20 @@ def _ensure_symlink(link_path: Path, target_path: Path) -> None:
 
 
 def main() -> int:
+    tt.SCREENSHOTS_DIR = tt.resolve_screenshots_dir()
     snapshot_path = PROJECT_ROOT / "artifacts" / "live_observability_snapshot.json"
     ctx = wr.collect_guide_context(snapshot_path)
     html_text = build_v2_html(ctx)
 
-    HTML_OUT.parent.mkdir(parents=True, exist_ok=True)
-    HTML_OUT.write_text(html_text, encoding="utf-8")
-    _ensure_symlink(HTML_SYMLINK, HTML_OUT)
+    DOCS_OUT.parent.mkdir(parents=True, exist_ok=True)
+    DOCS_OUT.write_text(html_text, encoding="utf-8")
+    if ARTIFACTS_OUT.parent.is_dir():
+        ARTIFACTS_OUT.write_text(html_text, encoding="utf-8")
+    _ensure_symlink(HTML_SYMLINK, DOCS_OUT)
 
-    size = HTML_OUT.stat().st_size
-    print(f"[ok] Wrote {HTML_OUT} ({size:,} bytes / {size / (1024 * 1024):.2f} MB)")
+    size = DOCS_OUT.stat().st_size
+    print(f"[ok] Screenshots dir: {tt.SCREENSHOTS_DIR}")
+    print(f"[ok] Wrote {DOCS_OUT} ({size:,} bytes / {size / (1024 * 1024):.2f} MB)")
     print(f"[ok] Symlinked {HTML_SYMLINK} -> {HTML_SYMLINK.readlink()}")
     return 0
 

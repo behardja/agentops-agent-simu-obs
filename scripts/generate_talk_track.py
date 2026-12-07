@@ -23,12 +23,20 @@ import base64
 import html as html_lib
 import io
 import os
+import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from fpdf import FPDF
-from PIL import Image, ImageDraw, ImageFont
+try:
+    from fpdf import FPDF
+except ImportError:  # pragma: no cover - optional when running --html-only under uv venv
+    FPDF = None  # type: ignore[assignment]
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:  # pragma: no cover - stdlib PNG fallback used when Pillow absent
+    Image = ImageDraw = ImageFont = None  # type: ignore[assignment]
 
 # ---------------------------------------------------------------------------
 # Paths & Constants
@@ -37,7 +45,22 @@ from PIL import Image, ImageDraw, ImageFont
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parent
 WORKSPACE_ROOT = PROJECT_ROOT.parent
-SCREENSHOTS_DIR = WORKSPACE_ROOT / "screenshots"
+
+
+def resolve_screenshots_dir() -> Path:
+    """Locate the Cloud Console screenshots folder across consolidated or legacy layouts."""
+    for candidate in (
+        WORKSPACE_ROOT / "context" / "screenshots",
+        WORKSPACE_ROOT / "screenshots",
+        Path("/home/jupyter/@ME/agentops-sim/context/screenshots"),
+        Path("/home/jupyter/@ME/agentops-sim/screenshots"),
+    ):
+        if candidate.is_dir():
+            return candidate
+    return WORKSPACE_ROOT / "context" / "screenshots"
+
+
+SCREENSHOTS_DIR = resolve_screenshots_dir()
 ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
 ANNOTATED_DIR = ARTIFACTS_DIR / "annotated_screenshots"
 
@@ -846,6 +869,14 @@ def annotate_screenshot(slide: SlideSpec) -> Path:
 
 def _encode_raw_web_png(src_path: Path, max_width: int = 1440) -> tuple[str, int, int]:
     """Return a crisp base64 data URI of the clean raw screenshot + native (w, h)."""
+    if Image is None:
+        raw_bytes = src_path.read_bytes()
+        if raw_bytes[:8] != b"\x89PNG\r\n\x1a\n":
+            raise ValueError(f"Unsupported non-PNG screenshot without Pillow: {src_path}")
+        orig_w, orig_h = struct.unpack(">II", raw_bytes[16:24])
+        b64 = base64.b64encode(raw_bytes).decode("ascii")
+        return f"data:image/png;base64,{b64}", orig_w, orig_h
+
     with Image.open(src_path) as orig:
         orig_w, orig_h = orig.size
         im = orig.convert("RGB")
@@ -2003,7 +2034,7 @@ def build_html() -> str:
 # 3. Optional Landscape PDF Export (Skipped under --html-only)
 # ---------------------------------------------------------------------------
 
-class TalkTrackPDF(FPDF):
+class TalkTrackPDF(FPDF if FPDF is not None else object):  # type: ignore[misc]
     def __init__(self) -> None:
         super().__init__(orientation="L", unit="mm", format="Letter")
         self.set_auto_page_break(auto=False)
