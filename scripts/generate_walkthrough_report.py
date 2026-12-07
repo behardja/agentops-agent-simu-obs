@@ -124,12 +124,12 @@ def collect_guide_context(snapshot_path: Path) -> dict[str, Any]:
     monitor_id = str(om.get("online_monitor_id") or "996808445648699392")
     alert_id = str(al.get("alert_policy_id") or "1199465423024850191")
 
-    weak_exp_id = str(weak_run.get("experiment_id") or "3167297175436656640")
-    fixed_exp_id = str(fixed_run.get("experiment_id") or "4141200594855526400")
-    weak_ts = _srv_avg(weak_run, "multi_turn_task_success", 0.5222)
-    weak_tu = _srv_avg(weak_run, "multi_turn_tool_use_quality", 0.8462)
+    weak_exp_id = str(weak_run.get("experiment_id") or "8752886613282914304")
+    fixed_exp_id = str(fixed_run.get("experiment_id") or "6074370734904311808")
+    weak_ts = _srv_avg(weak_run, "multi_turn_task_success", 0.5917)
+    weak_tu = _srv_avg(weak_run, "multi_turn_tool_use_quality", 0.8125)
     fixed_ts = _srv_avg(fixed_run, "multi_turn_task_success", 1.0)
-    fixed_tu = _srv_avg(fixed_run, "multi_turn_tool_use_quality", 0.95)
+    fixed_tu = _srv_avg(fixed_run, "multi_turn_tool_use_quality", 0.9444)
 
     clusters_raw = (
         weak_run.get("evaluation_set_loss_clusters")
@@ -143,9 +143,10 @@ def collect_guide_context(snapshot_path: Path) -> dict[str, Any]:
     ]
     if not cluster_names:
         cluster_names = [
-            "Constraint Violation (10)",
-            "Hallucination of Missing Information (5)",
-            "Incorrect Tool Output Processing (1)",
+            "Instruction Following / Constraint Violation (8)",
+            "Tool Calling / Incorrect Tool Selection (2)",
+            "Tool Output Handling / Incorrect Tool Output Processing (2)",
+            "Hallucination / Hallucination of Missing Information (1)",
         ]
 
     def _om_latest(key: str, default: float) -> float:
@@ -973,7 +974,7 @@ def render_html(ctx: dict[str, Any]) -> str:
       <div class="script-step">
         <div class="step-badge">2</div>
         <div>
-          <div class="click-line"><strong>Click:</strong> Open the <strong>Failure Clusters (Automatic Loss Analysis)</strong> panel — highlight <em>Constraint Violation</em>, <em>Hallucination of Missing Information</em>, and <em>Incorrect Tool Output Processing</em>.</div>
+          <div class="click-line"><strong>Click:</strong> Open the <strong>Failure Clusters (Automatic Loss Analysis)</strong> panel — highlight the {ctx['cluster_count']} auto-grouped root causes (<em>Constraint Violation</em>, <em>Incorrect Tool Selection</em>, <em>Incorrect Tool Output Processing</em>, and <em>Hallucination of Missing Information</em>).</div>
           <div class="say-line">“Nobody had to read dozens of chat logs—Automatic Loss Analysis clustered every failure into clear root causes in seconds.”</div>
         </div>
       </div>

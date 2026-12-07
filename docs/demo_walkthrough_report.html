@@ -525,7 +525,7 @@
   <header class="topbar">
     <div>
       <h1>Northstar Retail AgentOps — Presenter's Demo Walkthrough</h1>
-      <div class="topbar-sub">gemini-4-hydrogen (global) · Project sandbox-401718 · Runtime 2305525525231173632 (rev 3) · Updated 2026-12-07 17:58 UTC</div>
+      <div class="topbar-sub">gemini-4-hydrogen (global) · Project sandbox-401718 · Runtime 2305525525231173632 (rev 3) · Updated 2026-12-07 20:01 UTC</div>
     </div>
     <div class="top-actions">
       <a class="jump-link" href="#sec-flow">Context</a>
@@ -556,7 +556,7 @@
         <a class="flow-box" href="#sec-sim" style="border-color:var(--blue)">
           <div class="flow-step">DEMO 1 · CI GATE</div>
           <div class="flow-title">CI: Agent Simulation Gate</div>
-          <div class="flow-desc">12 synthetic shoppers + adaptive rubrics + Failure Clusters block PR #1 (52.2%) &amp; pass PR #2 (100.0%).</div>
+          <div class="flow-desc">12 synthetic shoppers + adaptive rubrics + Failure Clusters block PR #1 (59.2%) &amp; pass PR #2 (100.0%).</div>
         </a>
         <div class="flow-arrow" aria-hidden="true">
           <svg width="24" height="20" viewBox="0 0 24 20"><line x1="1" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="2.5"/><polygon points="15,4 23,10 15,16" fill="currentColor"/></svg>
@@ -696,26 +696,26 @@ uv run python scripts/run_ci_simulation.py --prompt-variant fixed --display-name
 
     <div class="grid-3">
       <div class="launch-card fail">
-        <div><span class="tag tag-red">PR #1 · MERGE BLOCKED</span> <span class="tag tag-amber">Exp 3167297175436656640</span></div>
-        <div class="score-line" style="color:var(--red)">52.2% Task · 84.6% Tool</div>
+        <div><span class="tag tag-red">PR #1 · MERGE BLOCKED</span> <span class="tag tag-amber">Exp 8752886613282914304</span></div>
+        <div class="score-line" style="color:var(--red)">59.2% Task · 81.2% Tool</div>
         <div style="font-size:0.79rem;color:var(--muted)">
-          <strong>3 Failure Clusters:</strong><br/><span class="tag tag-red">Instruction Following / Constraint Violation (10)</span><span class="tag tag-red">Hallucination / Hallucination of Missing Information (5)</span><span class="tag tag-red">Tool Output Handling / Incorrect Tool Output Processing (1)</span>
+          <strong>4 Failure Clusters:</strong><br/><span class="tag tag-red">Instruction Following / Constraint Violation (8)</span><span class="tag tag-red">Tool Calling / Incorrect Tool Selection (2)</span><span class="tag tag-red">Tool Output Handling / Incorrect Tool Output Processing (2)</span><span class="tag tag-red">Hallucination / Hallucination of Missing Information (1)</span>
         </div>
         <div class="launch-actions">
-          <a class="btn btn-red btn-sm" href="https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/3167297175436656640?project=sandbox-401718" target="_blank" rel="noopener">Open PR #1 FAIL ↗</a>
-          <button class="btn btn-sm" type="button" data-copy-text="https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/3167297175436656640?project=sandbox-401718">Copy URL</button>
+          <a class="btn btn-red btn-sm" href="https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/8752886613282914304?project=sandbox-401718" target="_blank" rel="noopener">Open PR #1 FAIL ↗</a>
+          <button class="btn btn-sm" type="button" data-copy-text="https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/8752886613282914304?project=sandbox-401718">Copy URL</button>
         </div>
       </div>
 
       <div class="launch-card pass">
-        <div><span class="tag tag-green">PR #2 · MERGE UNLOCKED</span> <span class="tag tag-blue">Exp 4141200594855526400</span></div>
-        <div class="score-line" style="color:var(--green)">100.0% Task · 95.0% Tool</div>
+        <div><span class="tag tag-green">PR #2 · MERGE UNLOCKED</span> <span class="tag tag-blue">Exp 6074370734904311808</span></div>
+        <div class="score-line" style="color:var(--green)">100.0% Task · 94.4% Tool</div>
         <div style="font-size:0.79rem;color:var(--muted)">
-          <strong>+47.8 pts lift</strong> across all 12 scenarios · <strong>0 Failure Clusters</strong> · crosses both gates (<code>0.80</code> / <code>0.85</code>).
+          <strong>+40.8 pts lift</strong> across all 12 scenarios · <strong>0 Failure Clusters</strong> · crosses both gates (<code>0.80</code> / <code>0.85</code>).
         </div>
         <div class="launch-actions">
-          <a class="btn btn-green btn-sm" href="https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/4141200594855526400?project=sandbox-401718" target="_blank" rel="noopener">Open PR #2 PASS ↗</a>
-          <button class="btn btn-sm" type="button" data-copy-text="https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/4141200594855526400?project=sandbox-401718">Copy URL</button>
+          <a class="btn btn-green btn-sm" href="https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/6074370734904311808?project=sandbox-401718" target="_blank" rel="noopener">Open PR #2 PASS ↗</a>
+          <button class="btn btn-sm" type="button" data-copy-text="https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/6074370734904311808?project=sandbox-401718">Copy URL</button>
         </div>
       </div>
 
@@ -736,14 +736,14 @@ uv run python scripts/run_ci_simulation.py --prompt-variant fixed --display-name
       <div class="script-step">
         <div class="step-badge">1</div>
         <div>
-          <div class="click-line"><strong>Click:</strong> Open <strong>PR #1 FAIL</strong> (<code>Exp 3167297175436656640</code>) → point to the top scorecards (<strong>52.2% Task Success</strong>, <strong>84.6% Tool Use</strong> — both below the 80% / 85% CI gates).</div>
+          <div class="click-line"><strong>Click:</strong> Open <strong>PR #1 FAIL</strong> (<code>Exp 8752886613282914304</code>) → point to the top scorecards (<strong>59.2% Task Success</strong>, <strong>81.2% Tool Use</strong> — both below the 80% / 85% CI gates).</div>
           <div class="say-line">“A developer opened a PR with a ‘speed-first’ prompt edit—instead of shipping it to shoppers, CI automatically ran 12 multi-turn synthetic customers against it and blocked the merge.”</div>
         </div>
       </div>
       <div class="script-step">
         <div class="step-badge">2</div>
         <div>
-          <div class="click-line"><strong>Click:</strong> Open the <strong>Failure Clusters (Automatic Loss Analysis)</strong> panel — highlight <em>Constraint Violation</em>, <em>Hallucination of Missing Information</em>, and <em>Incorrect Tool Output Processing</em>.</div>
+          <div class="click-line"><strong>Click:</strong> Open the <strong>Failure Clusters (Automatic Loss Analysis)</strong> panel — highlight the 4 auto-grouped root causes (<em>Constraint Violation</em>, <em>Incorrect Tool Selection</em>, <em>Incorrect Tool Output Processing</em>, and <em>Hallucination of Missing Information</em>).</div>
           <div class="say-line">“Nobody had to read dozens of chat logs—Automatic Loss Analysis clustered every failure into clear root causes in seconds.”</div>
         </div>
       </div>
@@ -757,7 +757,7 @@ uv run python scripts/run_ci_simulation.py --prompt-variant fixed --display-name
       <div class="script-step">
         <div class="step-badge">4</div>
         <div>
-          <div class="click-line"><strong>Click:</strong> Switch to <strong>PR #2 PASS</strong> (<code>Exp 4141200594855526400</code>) → show the jump to <strong>100.0% Task Success (+47.8 pts)</strong> &amp; <strong>95.0% Tool Use</strong> with zero Failure Clusters.</div>
+          <div class="click-line"><strong>Click:</strong> Switch to <strong>PR #2 PASS</strong> (<code>Exp 6074370734904311808</code>) → show the jump to <strong>100.0% Task Success (+40.8 pts)</strong> &amp; <strong>94.4% Tool Use</strong> with zero Failure Clusters.</div>
           <div class="say-line">“Same 12 synthetic shoppers, hardened Skill policy: 100% task success, clusters cleared, and CI unlocks promotion to production.”</div>
         </div>
       </div>

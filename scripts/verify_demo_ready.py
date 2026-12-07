@@ -590,12 +590,16 @@ def _extract_server_avg(metrics_dict: dict[str, Any], metric_substr: str) -> flo
     return None
 
 
-def _poll_aiplatform_lro(op_name: str, timeout_s: int = 300) -> dict[str, Any]:
+def _poll_aiplatform_lro(op_name: str, timeout_s: int = 480) -> dict[str, Any]:
     """Poll a Vertex AI v1beta1 long-running operation until done."""
-    token = get_access_token()
     url = f"https://aiplatform.googleapis.com/v1beta1/{op_name}"
     deadline = time.monotonic() + timeout_s
+    token = get_access_token()
+    last_refresh = time.monotonic()
     while time.monotonic() < deadline:
+        if time.monotonic() - last_refresh > 240:
+            token = get_access_token()
+            last_refresh = time.monotonic()
         resp = requests.get(
             url,
             headers={"Authorization": f"Bearer {token}"},
@@ -611,10 +615,64 @@ def _poll_aiplatform_lro(op_name: str, timeout_s: int = 300) -> dict[str, Any]:
     raise TimeoutError(f"Timed out polling LRO {op_name} after {timeout_s}s")
 
 
+def _aiplatform_v1beta1_base(location: str) -> str:
+    return (
+        "https://aiplatform.googleapis.com/v1beta1"
+        if location == "global"
+        else f"https://{location}-aiplatform.googleapis.com/v1beta1"
+    )
+
+
+def _fetch_console_ui_bindings(run_name: str, eval_region: str) -> dict[str, Any]:
+    """Verify the 3 v1beta1 REST bindings required for Cloud Console Experiment UI rendering.
+
+    1. EvaluationRun.inferenceConfigs non-empty
+    2. EvaluationExperiment.labels["vertex-ai-evaluation-set-name"] present
+    3. EvaluationSet.agentConfigs non-empty
+    """
+    token = get_access_token()
+    headers = {"Authorization": f"Bearer {token}"}
+    base = _aiplatform_v1beta1_base(eval_region)
+
+    run_json = requests.get(f"{base}/{run_name}", headers=headers, timeout=30)
+    run_json.raise_for_status()
+    run_doc = run_json.json()
+
+    inference_configs = run_doc.get("inferenceConfigs") or {}
+    exp_name = run_doc.get("evaluationExperiment")
+    data_source_eval_set = (run_doc.get("dataSource") or {}).get("evaluationSet")
+
+    exp_labels: dict[str, Any] = {}
+    if exp_name:
+        exp_resp = requests.get(f"{base}/{exp_name}", headers=headers, timeout=30)
+        exp_resp.raise_for_status()
+        exp_labels = exp_resp.json().get("labels") or {}
+
+    eval_set_label = exp_labels.get("vertex-ai-evaluation-set-name")
+    target_eval_set = eval_set_label or data_source_eval_set
+    agent_configs: dict[str, Any] = {}
+    if target_eval_set:
+        eset_resp = requests.get(f"{base}/{target_eval_set}", headers=headers, timeout=30)
+        eset_resp.raise_for_status()
+        agent_configs = eset_resp.json().get("agentConfigs") or {}
+
+    return {
+        "evaluation_experiment": exp_name,
+        "data_source_evaluation_set": data_source_eval_set,
+        "inference_configs_keys": sorted(inference_configs.keys()) if isinstance(inference_configs, dict) else [],
+        "has_inference_configs": bool(inference_configs),
+        "experiment_eval_set_label": eval_set_label,
+        "has_experiment_eval_set_label": bool(eval_set_label),
+        "eval_set_agent_configs_keys": sorted(agent_configs.keys()) if isinstance(agent_configs, dict) else [],
+        "has_eval_set_agent_configs": bool(agent_configs),
+    }
+
+
 def _inspect_evaluation_run(
     eval_client: Any,
     run_name: str,
     *,
+    eval_region: str = "global",
     verify_loss_clusters: bool = False,
 ) -> dict[str, Any]:
     """Fetch EvaluationRun with items and extract state, metrics, and clusters."""
@@ -675,7 +733,7 @@ def _inspect_evaluation_run(
                 )
             ],
         )
-        lro_resp = _poll_aiplatform_lro(op.name, timeout_s=300)
+        lro_resp = _poll_aiplatform_lro(op.name, timeout_s=480)
         for lar in lro_resp.get("results") or []:
             cfg = lar.get("config") or {}
             m_name = str(cfg.get("metric") or "")
@@ -711,12 +769,15 @@ def _inspect_evaluation_run(
     if hasattr(metadata, "model_dump"):
         metadata = metadata.model_dump(exclude_none=True)
 
+    console_bindings = _fetch_console_ui_bindings(run_name, eval_region=eval_region)
+
     return {
         "name": getattr(run, "name", run_name),
         "display_name": getattr(run, "display_name", None),
         "state": state_norm,
         "labels": labels,
         "evaluation_set_snapshot": eval_set_snapshot,
+        "console_ui_bindings": console_bindings,
         "loss_analysis_config": loss_cfg_summary,
         "item_results_count": item_results_count,
         "total_items": getattr(summary_metrics_obj, "total_items", None),
@@ -730,6 +791,16 @@ def _inspect_evaluation_run(
         "error": str(getattr(run, "error", None)) if getattr(run, "error", None) else None,
         "metadata": metadata,
     }
+
+
+def _validate_console_bindings(label: str, info: dict[str, Any], failures: list[str]) -> None:
+    bindings = info.get("console_ui_bindings") or {}
+    if not bindings.get("has_inference_configs"):
+        failures.append(f"{label} run missing EvaluationRun.inferenceConfigs")
+    if not bindings.get("has_experiment_eval_set_label"):
+        failures.append(f"{label} experiment missing labels['vertex-ai-evaluation-set-name']")
+    if not bindings.get("has_eval_set_agent_configs"):
+        failures.append(f"{label} evaluationSet missing agentConfigs")
 
 
 def check_4_console_simulation_runs(
@@ -759,7 +830,7 @@ def check_4_console_simulation_runs(
 
         if fail_name:
             fail_info = _inspect_evaluation_run(
-                eval_client, fail_name, verify_loss_clusters=True
+                eval_client, fail_name, eval_region=eval_region, verify_loss_clusters=True
             )
             details["fail_run"] = fail_info
             if fail_info["state"] != "SUCCEEDED":
@@ -770,16 +841,18 @@ def check_4_console_simulation_runs(
                 failures.append("FAIL run missing evaluationConfig.lossAnalysisConfig")
             if fail_info["cluster_count"] < 1:
                 failures.append("FAIL run has 0 Failure Clusters on persisted EvaluationSet")
+            _validate_console_bindings("FAIL", fail_info, failures)
 
         if pass_name:
             pass_info = _inspect_evaluation_run(
-                eval_client, pass_name, verify_loss_clusters=False
+                eval_client, pass_name, eval_region=eval_region, verify_loss_clusters=False
             )
             details["pass_run"] = pass_info
             if pass_info["state"] != "SUCCEEDED":
                 failures.append(f"PASS run state={pass_info['state']} != SUCCEEDED")
             if pass_info["item_results_count"] < 1:
                 failures.append("PASS run has 0 evaluation item results")
+            _validate_console_bindings("PASS", pass_info, failures)
 
         ok = not failures
         if ok:
@@ -791,8 +864,8 @@ def check_4_console_simulation_runs(
             p_tu = f"{pi['tool_use_avg']:.3f}" if pi["tool_use_avg"] is not None else "N/A"
             summary = (
                 f"FAIL={fi['state']} (items={fi['item_results_count']}, ts={f_ts}, tu={f_tu}, "
-                f"clusters={fi['cluster_count']} via {fi['clusters_source']}); "
-                f"PASS={pi['state']} (items={pi['item_results_count']}, ts={p_ts}, tu={p_tu})"
+                f"clusters={fi['cluster_count']} via {fi['clusters_source']}, console_bindings=3/3); "
+                f"PASS={pi['state']} (items={pi['item_results_count']}, ts={p_ts}, tu={p_tu}, console_bindings=3/3)"
             )
         else:
             summary = "; ".join(failures)

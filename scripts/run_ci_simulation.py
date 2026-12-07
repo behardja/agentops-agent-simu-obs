@@ -12,17 +12,20 @@ from __future__ import annotations
 
 import argparse
 import base64
+import copy
 import datetime as dt
 import html
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import requests
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -252,6 +255,236 @@ def build_console_url(
     )
 
 
+def _get_access_token() -> str:
+    """Obtain a Google Cloud OAuth2 bearer token via ADC (or gcloud fallback)."""
+    try:
+        import google.auth
+        import google.auth.transport.requests
+
+        creds, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        creds.refresh(google.auth.transport.requests.Request())
+        if creds.token:
+            return str(creds.token)
+    except Exception:
+        pass
+    return subprocess.check_output(
+        ["gcloud", "auth", "print-access-token"], text=True
+    ).strip()
+
+
+def _aiplatform_base_url(location: str) -> str:
+    if location == "global":
+        return "https://aiplatform.googleapis.com"
+    return f"https://{location}-aiplatform.googleapis.com"
+
+
+def prepare_console_dataset_and_inference_configs(
+    traces_ds: Any,
+) -> tuple[Any, dict[str, Any] | None, str]:
+    """Move per-row `agent_data.agents` into top-level `inference_configs`.
+
+    Cloud Console's Evaluation Experiment UI requires `EvaluationRun.inferenceConfigs`
+    to bind candidate columns, `summaryMetrics`, and `Agent data` rows. Meanwhile,
+    `_evals_utils._validate_dataset_agent_data` forbids supplying `agents` in BOTH
+    per-row `agent_data` AND `inference_configs`. Returning a clean copy with
+    `agent_data` containing `turns` only plus `inference_configs={candidate: ...}`
+    satisfies both the SDK validator and the Cloud Console UI without triggering
+    remote inference.
+    """
+    from agentplatform import types
+
+    candidate = getattr(traces_ds, "candidate_name", None) or "Candidate 1"
+    agents_map: dict[str, Any] | None = None
+
+    df = getattr(traces_ds, "eval_dataset_df", None)
+    if df is not None:
+        df_copy = df.copy()
+        if "agent_data" in df_copy.columns:
+
+            def _strip_agents(ad: Any) -> Any:
+                nonlocal agents_map
+                if not isinstance(ad, dict):
+                    return ad
+                ad2 = copy.deepcopy(ad)
+                if ad2.get("agents"):
+                    if agents_map is None:
+                        agents_map = ad2["agents"]
+                    ad2.pop("agents", None)
+                return ad2
+
+            df_copy["agent_data"] = df_copy["agent_data"].apply(_strip_agents)
+        console_ds = types.EvaluationDataset(
+            eval_dataset_df=df_copy,
+            candidate_name=candidate,
+        )
+    else:
+        console_ds = copy.deepcopy(traces_ds)
+        for case in getattr(console_ds, "eval_cases", None) or []:
+            for resp in getattr(case, "responses", None) or []:
+                ad = getattr(resp, "agent_data", None)
+                if ad is not None and getattr(ad, "agents", None):
+                    if agents_map is None:
+                        agents_map = copy.deepcopy(ad.agents)
+                    ad.agents = None
+
+    inference_configs = (
+        {
+            candidate: types.EvaluationRunInferenceConfig(
+                agent_configs=agents_map,
+            )
+        }
+        if agents_map
+        else None
+    )
+    return console_ds, inference_configs, candidate
+
+
+def patch_console_ui_bindings(
+    *,
+    run_name: str,
+    location: str = "global",
+    engine_id: str | None = None,
+) -> dict[str, Any]:
+    """Patch EvaluationExperiment labels & EvaluationSet.agentConfigs for Cloud Console UI.
+
+    Cloud Console's Evaluation Experiment view reads:
+      1. `EvaluationExperiment.labels["vertex-ai-evaluation-set-name"]` to populate
+         the `Test case | Starting prompt | Agent data | Conversation plan` table.
+      2. `EvaluationSet.agentConfigs` to populate the left `Agent details` panel.
+    """
+    base = _aiplatform_base_url(location)
+    token = _get_access_token()
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+    raw_run = requests.get(
+        f"{base}/v1beta1/{run_name}", headers=headers, timeout=30
+    )
+    raw_run.raise_for_status()
+    run_json = raw_run.json()
+
+    exp_name = run_json.get("evaluationExperiment")
+    ds_eval_set = (run_json.get("dataSource") or {}).get("evaluationSet")
+    inf_cfgs = run_json.get("inferenceConfigs") or {}
+    agents_cfg = None
+    for cfg in inf_cfgs.values():
+        if isinstance(cfg, dict) and cfg.get("agents"):
+            agents_cfg = cfg["agents"]
+            break
+
+    bindings: dict[str, Any] = {
+        "experiment_name": exp_name,
+        "evaluation_set_name": ds_eval_set,
+        "inference_configs_keys": list(inf_cfgs.keys()),
+        "experiment_labels_patched": False,
+        "agent_configs_patched": False,
+    }
+
+    if exp_name and ds_eval_set:
+        exp_labels: dict[str, str] = {"vertex-ai-evaluation-set-name": ds_eval_set}
+        if engine_id:
+            exp_labels["vertex-ai-evaluation-agent-engine-id"] = engine_id
+        r_exp = requests.patch(
+            f"{base}/v1beta1/{exp_name}?updateMask=labels",
+            headers=headers,
+            json={"labels": exp_labels},
+            timeout=30,
+        )
+        r_exp.raise_for_status()
+        bindings["experiment_labels_patched"] = True
+        bindings["experiment_labels"] = exp_labels
+        print(
+            f"[console] Patched experiment labels (vertex-ai-evaluation-set-name={ds_eval_set})",
+            flush=True,
+        )
+
+    if ds_eval_set and agents_cfg:
+        r_set = requests.patch(
+            f"{base}/v1beta1/{ds_eval_set}?updateMask=agentConfigs",
+            headers=headers,
+            json={"agentConfigs": agents_cfg},
+            timeout=30,
+        )
+        r_set.raise_for_status()
+        bindings["agent_configs_patched"] = True
+        print(
+            f"[console] Patched EvaluationSet.agentConfigs on {ds_eval_set}",
+            flush=True,
+        )
+
+    return bindings
+
+
+def fetch_snapshot_loss_clusters(
+    eval_client: Any,
+    *,
+    snapshot_name: str,
+    candidate: str,
+    location: str = "global",
+    timeout_s: int = 180,
+) -> list[dict[str, Any]]:
+    """Invoke server-side `:generateLossClusters` on a persisted EvaluationSet snapshot."""
+    from agentplatform import types
+
+    op = eval_client.evals._generate_loss_clusters(
+        evaluation_set=snapshot_name,
+        configs=[
+            types.LossAnalysisConfig(
+                metric="multi_turn_task_success_v1",
+                candidate=candidate,
+                max_top_cluster_count=5,
+            )
+        ],
+    )
+    base = _aiplatform_base_url(location)
+    headers = {"Authorization": f"Bearer {_get_access_token()}"}
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        r = requests.get(
+            f"{base}/v1beta1/{op.name}", headers=headers, timeout=30
+        )
+        r.raise_for_status()
+        payload = r.json()
+        if payload.get("done"):
+            resp = payload.get("response") or {}
+            clusters: list[dict[str, Any]] = []
+            for lar in resp.get("results") or []:
+                cfg = lar.get("config") or {}
+                m = cfg.get("metric") or "multi_turn_task_success_v1"
+                if isinstance(m, dict):
+                    m = m.get("name") or "multi_turn_task_success_v1"
+                for cl in lar.get("clusters") or []:
+                    te = cl.get("taxonomyEntry") or {}
+                    l1 = te.get("l1Category") or ""
+                    l2 = te.get("l2Category") or ""
+                    rubrics: list[str] = []
+                    for ex in (cl.get("examples") or [])[:3]:
+                        for fr in ex.get("failedRubrics") or []:
+                            title = fr.get("rubricTitle") or fr.get("description") or ""
+                            if title and title not in rubrics:
+                                rubrics.append(str(title))
+                    clusters.append(
+                        {
+                            "metric": str(m),
+                            "cluster_id": cl.get("clusterId"),
+                            "l1_category": l1,
+                            "l2_category": l2,
+                            "name": " / ".join(x for x in (l1, l2) if x)
+                            or str(cl.get("clusterId", "Cluster")),
+                            "description": te.get("description") or "",
+                            "item_count": cl.get("itemCount")
+                            or len(cl.get("examples") or []),
+                            "sample_failed_rubrics": rubrics[:5],
+                        }
+                    )
+            return clusters
+        time.sleep(5)
+    return []
+
+
 def submit_and_poll_console_run(
     eval_client: Any,
     *,
@@ -267,7 +500,9 @@ def submit_and_poll_console_run(
     """Persist pre-simulated traces to Cloud Console via EvaluationExperiment + EvaluationRun."""
     from agentplatform import types
 
-    candidate = getattr(traces_ds, "candidate_name", None) or "Candidate 1"
+    console_ds, inference_configs, candidate = (
+        prepare_console_dataset_and_inference_configs(traces_ds)
+    )
     labels = {"vertex-ai-evaluation-agent-engine-id": engine_id} if engine_id else None
 
     experiment = eval_client.evals.create_evaluation_experiment(
@@ -277,14 +512,15 @@ def submit_and_poll_console_run(
     experiment_name = getattr(experiment, "name", None)
     experiment_id = experiment_name.rsplit("/", 1)[-1] if experiment_name else None
 
-    # CRITICAL SDK RULE (_evals_utils._validate_dataset_agent_data):
-    # traces_ds already embeds agent_data.agents, so OMIT `agent`, `agent_info`,
-    # and `inference_configs` here. Tag the deployed Runtime via `labels` instead.
+    # Pass `inference_configs` (with `agent_configs` moved out of per-row `agent_data`)
+    # so Cloud Console populates Agent details, candidate columns, and summary metrics
+    # without invoking remote inference.
     run = eval_client.evals.create_evaluation_run(
-        dataset=traces_ds,
+        dataset=console_ds,
         dest=dest,
         display_name=display_name,
         evaluation_experiment=experiment_name,
+        inference_configs=inference_configs,
         metrics=[
             types.RubricMetric.MULTI_TURN_TASK_SUCCESS,
             types.RubricMetric.MULTI_TURN_TOOL_USE_QUALITY,
@@ -306,6 +542,15 @@ def submit_and_poll_console_run(
     )
 
     run_name = getattr(run, "name", None)
+    console_bindings = (
+        patch_console_ui_bindings(
+            run_name=run_name,
+            location=location,
+            engine_id=engine_id,
+        )
+        if run_name
+        else {}
+    )
     console_url = build_console_url(project, location, experiment_name, run_name)
     print(f"[console] Created experiment: {experiment_name}")
     print(f"[console] Created evaluation run: {run_name}")
@@ -328,6 +573,7 @@ def submit_and_poll_console_run(
     state_obj = getattr(final_run, "state", None)
     state_str = getattr(state_obj, "value", None) or str(state_obj)
     err_obj = getattr(final_run, "error", None)
+    eval_set_snapshot = getattr(final_run, "evaluation_set_snapshot", None)
 
     run_results = getattr(final_run, "evaluation_run_results", None)
     server_loss_clusters = parse_loss_clusters(
@@ -342,6 +588,27 @@ def submit_and_poll_console_run(
         parse_summary_metrics(item_eval_result) if item_eval_result is not None else {}
     )
 
+    eval_set_loss_clusters: list[dict[str, Any]] = []
+    if state_str == "SUCCEEDED" and eval_set_snapshot and not server_loss_clusters:
+        ts_avg = None
+        for k, v in (server_summary_metrics or {}).items():
+            if "multi_turn_task_success" in k and k.endswith("/AVERAGE"):
+                ts_avg = float(v)
+                break
+        if ts_avg is not None and ts_avg < 0.99:
+            try:
+                eval_set_loss_clusters = fetch_snapshot_loss_clusters(
+                    eval_client,
+                    snapshot_name=eval_set_snapshot,
+                    candidate=candidate,
+                    location=location,
+                )
+            except Exception as exc:
+                print(
+                    f"[warn] fetch_snapshot_loss_clusters warning: {exc}",
+                    file=sys.stderr,
+                )
+
     return {
         "experiment_name": experiment_name,
         "experiment_id": experiment_id,
@@ -354,9 +621,12 @@ def submit_and_poll_console_run(
         "labels": labels,
         "dest": dest,
         "console_url": console_url,
+        "evaluation_set_snapshot": eval_set_snapshot,
+        "console_ui_bindings": console_bindings,
         "server_summary_metrics": server_summary_metrics,
         "item_summary_metrics": item_summary_metrics,
         "server_loss_clusters": server_loss_clusters,
+        "evaluation_set_loss_clusters": eval_set_loss_clusters,
     }
 
 

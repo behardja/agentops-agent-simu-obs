@@ -33,10 +33,13 @@ from scripts.run_ci_simulation import (  # noqa: E402
     apply_canonical_policy_spec,
     build_console_url,
     ensure_enterprise_env,
+    fetch_snapshot_loss_clusters,
     load_scenarios_dataset,
     load_traces_cache,
     parse_loss_clusters,
     parse_summary_metrics,
+    patch_console_ui_bindings,
+    prepare_console_dataset_and_inference_configs,
     render_html_report,
     render_markdown_report,
     resolve_engine_id,
@@ -109,9 +112,12 @@ def run_path_a(
             "labels": console_run.get("labels"),
             "dest": console_run.get("dest"),
             "console_url": console_run.get("console_url"),
+            "evaluation_set_snapshot": console_run.get("evaluation_set_snapshot"),
+            "console_ui_bindings": console_run.get("console_ui_bindings"),
             "server_summary_metrics": console_run.get("server_summary_metrics"),
             "item_summary_metrics": console_run.get("item_summary_metrics"),
             "server_loss_clusters": console_run.get("server_loss_clusters"),
+            "evaluation_set_loss_clusters": console_run.get("evaluation_set_loss_clusters"),
             "report_html": str(output_dir / f"ci_eval_report_{variant}.html"),
             "artifacts": summary.get("artifacts"),
         }
@@ -245,7 +251,9 @@ def run_path_a_fast_submit(
         if canonical_policy_path.is_file():
             apply_canonical_policy_spec(traces_ds, canonical_policy_path)
 
-        candidate = getattr(traces_ds, "candidate_name", None) or "Candidate 1"
+        console_ds, inference_configs, candidate = (
+            prepare_console_dataset_and_inference_configs(traces_ds)
+        )
         dest = f"{bucket}/prepop-sim/{variant}"
 
         experiment = eval_client.evals.create_evaluation_experiment(
@@ -256,10 +264,11 @@ def run_path_a_fast_submit(
         experiment_id = experiment_name.rsplit("/", 1)[-1] if experiment_name else None
 
         run = eval_client.evals.create_evaluation_run(
-            dataset=traces_ds,
+            dataset=console_ds,
             dest=dest,
             display_name=label,
             evaluation_experiment=experiment_name,
+            inference_configs=inference_configs,
             metrics=[
                 types.RubricMetric.MULTI_TURN_TASK_SUCCESS,
                 types.RubricMetric.MULTI_TURN_TOOL_USE_QUALITY,
@@ -280,6 +289,15 @@ def run_path_a_fast_submit(
             config={"allow_cross_region_model": True},
         )
         run_name = getattr(run, "name", None)
+        console_bindings = (
+            patch_console_ui_bindings(
+                run_name=run_name,
+                location="global",
+                engine_id=engine_id,
+            )
+            if run_name
+            else {}
+        )
         console_url = build_console_url(project, "global", experiment_name, run_name)
         print(f"[console:{variant}] Experiment: {experiment_name}")
         print(f"[console:{variant}] Run:        {run_name}")
@@ -296,6 +314,7 @@ def run_path_a_fast_submit(
             "labels": labels,
             "dest": dest,
             "console_url": console_url,
+            "console_ui_bindings": console_bindings,
             "final_run": run,
             "state": "PENDING",
         }
@@ -332,6 +351,7 @@ def run_path_a_fast_submit(
     for variant, info in pending.items():
         final_run = info["final_run"]
         err_obj = getattr(final_run, "error", None)
+        eval_set_snapshot = getattr(final_run, "evaluation_set_snapshot", None)
         run_results = getattr(final_run, "evaluation_run_results", None)
         server_loss_clusters = parse_loss_clusters(
             getattr(run_results, "loss_analysis_results", None) if run_results else None
@@ -344,6 +364,24 @@ def run_path_a_fast_submit(
         item_summary_metrics = (
             parse_summary_metrics(item_eval_result) if item_eval_result is not None else {}
         )
+        eval_set_loss_clusters: list[dict[str, Any]] = []
+        if info["state"] == "SUCCEEDED" and eval_set_snapshot and variant == "weak":
+            try:
+                eval_set_loss_clusters = fetch_snapshot_loss_clusters(
+                    eval_client,
+                    snapshot_name=eval_set_snapshot,
+                    candidate=info["candidate"],
+                    location="global",
+                )
+                print(
+                    f"[console:{variant}] Verified {len(eval_set_loss_clusters)} server-side Failure Clusters on snapshot {eval_set_snapshot}",
+                    flush=True,
+                )
+            except Exception as exc:
+                print(
+                    f"[warn] Could not fetch snapshot loss clusters for {variant}: {exc}",
+                    file=sys.stderr,
+                )
 
         # Merge Console metadata into existing local summary & regenerate HTML/MD report
         local_summary_path = output_dir / f"ci_eval_summary_{variant}.json"
@@ -362,9 +400,12 @@ def run_path_a_fast_submit(
                 "labels": info["labels"],
                 "dest": info["dest"],
                 "console_url": info["console_url"],
+                "evaluation_set_snapshot": eval_set_snapshot,
+                "console_ui_bindings": info.get("console_ui_bindings"),
                 "server_summary_metrics": server_summary_metrics,
                 "item_summary_metrics": item_summary_metrics,
                 "server_loss_clusters": server_loss_clusters,
+                "evaluation_set_loss_clusters": eval_set_loss_clusters,
             }
             local_summary["display_name"] = info["display_name"]
             local_summary["engine_id"] = engine_id
@@ -397,9 +438,12 @@ def run_path_a_fast_submit(
             "labels": info["labels"],
             "dest": info["dest"],
             "console_url": info["console_url"],
+            "evaluation_set_snapshot": eval_set_snapshot,
+            "console_ui_bindings": info.get("console_ui_bindings"),
             "server_summary_metrics": server_summary_metrics,
             "item_summary_metrics": item_summary_metrics,
             "server_loss_clusters": server_loss_clusters,
+            "evaluation_set_loss_clusters": eval_set_loss_clusters,
             "report_html": str(output_dir / f"ci_eval_report_{variant}.html"),
             "artifacts": local_summary.get("artifacts"),
         }
