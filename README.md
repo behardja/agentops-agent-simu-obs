@@ -76,7 +76,7 @@ While CI runs in the background, walk customers directly through the live, pre-p
 
 | Console View | What It Proves | Direct Link |
 |---|---|---|
-| **Runtime Dashboard (`northstar-retail-returns`)** | Overview KPIs, `runtimeRevisions/3`, Models (`gemini-4-hydrogen`), Tools, Usage, Logs, Identity, Security, Sessions, Playground & Memories | [Open Dashboard (`2305525525231173632`)](https://console.cloud.google.com/vertex-ai/agents/agent-engines/locations/us-central1/agent-engines/2305525525231173632/dashboard?project=sandbox-401718) |
+| **Runtime Dashboard (`northstar-retail-returns`)** | Overview KPIs, `runtimeRevisions/4`, Models (`gemini-4-hydrogen`), Tools, Usage, Logs, Identity, Security, Sessions, Playground & Memories | [Open Dashboard (`2305525525231173632`)](https://console.cloud.google.com/vertex-ai/agents/agent-engines/locations/us-central1/agent-engines/2305525525231173632/dashboard?project=sandbox-401718) |
 | **Traces Explorer** | Session / Trace / Span views, Execution DAG, Waterfall latency split, PII-safe spans, and surfaced 503 tool errors | [Open Traces](https://console.cloud.google.com/traces/explorer;query=service.name%3D%222305525525231173632%22?project=sandbox-401718) |
 | **Agent Registry** | Auto-registered Agent Engine workload with dedicated `AGENT_IDENTITY` | [Open Registry](https://console.cloud.google.com/agent-registry/agents/us-central1/agentregistry-00000000-0000-0000-eafb-0935f37a4489?project=sandbox-401718) |
 | **Agent Topology** | Auto-discovered agent node, live OTel dependency edges, App Hub & Golden Signals | [Open Topology](https://console.cloud.google.com/agent-platform/topology?project=sandbox-401718) |

@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Generate annotated Cloud Console screenshots and concise teleprompter Talk-Track Deck (HTML + optional PDF).
+"""Generate annotated Cloud Console QA previews and interactive side-column Talk-Track HTML (+ optional PDF).
 
-Reads the 8 verified Cloud Console screenshots from ``../../screenshots/`` (skipping
-unrelated chat captures and legacy blank captures), draws pixel-accurate anti-aliased
-coral-red highlight boxes and numbered badges, and generates:
-  - ``artifacts/annotated_screenshots/*.png`` (8 full-resolution annotated PNGs for visual QA)
+Reads the 11 verified Cloud Console screenshots from ``../../screenshots/`` (skipping
+unrelated private chat captures and legacy blank captures), draws QA preview PNGs in
+``artifacts/annotated_screenshots/``, and builds:
   - ``artifacts/console_talk_track.html`` (+ root symlink ``../../console_talk_track.html``)
-  - ``artifacts/console_talk_track.pdf`` (+ root symlink ``../../console_talk_track.pdf``, skipped with ``--html-only``)
+    featuring a 2-column teleprompter layout (clean screenshot + lightweight percentage
+    highlight boxes on the left; top-to-bottom ordered 1..N spoken cards on the right;
+    unobstructive SVG cubic-Bezier connector lines with hover/click focus).
+  - ``artifacts/console_talk_track.pdf`` (+ root symlink ``../../console_talk_track.pdf``,
+    skipped when ``--html-only`` is passed).
 
 Run with system Python 3 (which includes Pillow and fpdf2):
+    python3 scripts/generate_talk_track.py --html-only --redraw-screenshots
     python3 scripts/generate_talk_track.py --html-only
-    python3 scripts/generate_talk_track.py
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ PROJECT_ID = "sandbox-401718"
 ENGINE_ID = "2305525525231173632"
 AGENT_NAME = "northstar-retail-returns"
 MODEL_NAME = "gemini-4-hydrogen"
+LIVE_REVISION = "runtimeRevisions/4"
 
 # Verified live Cloud Console URLs (sandbox-401718)
 URLS = {
@@ -81,6 +85,10 @@ class Callout:
     label: str
     script: str
     radius: int = 18
+
+    @property
+    def y_mid(self) -> float:
+        return (self.box[1] + self.box[3]) / 2.0
 
 
 @dataclass
@@ -110,16 +118,68 @@ class TopicCard:
 
 
 # ---------------------------------------------------------------------------
-# Concise Teleprompter Content (17/17 Requested Topics Covered)
+# Concise Teleprompter Content (17/17 Topics, 11 Slides, Monotonic y_mid)
 # ---------------------------------------------------------------------------
 
 SLIDES: list[SlideSpec] = [
+    SlideSpec(
+        slide_id="sim-create",
+        part="Part 1 · Agent Simulation",
+        part_num=1,
+        topic_tag="Evaluation · Generate Sessions",
+        title="Agent Simulation — New Experiment & Generate Sessions",
+        source_png="Screenshot 2026-12-07 5.01.06 PM.png",
+        out_png="00_sim_create.png",
+        console_url=URLS["evals_list"],
+        console_label="All Evaluations (global)",
+        extra_links=[
+            ("PR #1 FAIL (8752886613282914304)", URLS["pr1_fail"]),
+            ("PR #2 PASS (6074370734904311808)", URLS["pr2_pass"]),
+        ],
+        opening_script=(
+            "Start inside Agents → Evaluation to launch LLM user simulation or evaluate real production sessions."
+        ),
+        callouts=[
+            Callout(
+                num=1,
+                box=(420, 200, 1015, 265),
+                anchor="mr",
+                label="Evaluation Hub Tabs",
+                script="Agent Simulation lives inside Agents → Evaluation alongside Metrics and live Online monitors.",
+                radius=14,
+            ),
+            Callout(
+                num=2,
+                box=(2036, 200, 2462, 390),
+                anchor="tl",
+                label="Generate Sessions (Simulation)",
+                script="Click Generate sessions to synthesize realistic multi-turn shoppers with LLM user simulation.",
+                radius=16,
+            ),
+            Callout(
+                num=3,
+                box=(465, 555, 1105, 835),
+                anchor="tl",
+                label="CI Experiment History",
+                script="GitHub Actions runs (PR #1 FAIL, PR #2 PASS, stage CI) persist right here.",
+                radius=16,
+            ),
+            Callout(
+                num=4,
+                box=(1142, 552, 2468, 1060),
+                anchor="tl",
+                label="Promote Live Sessions",
+                script="Or select captured production sessions (53 live) to build regression suites from real traffic.",
+                radius=16,
+            ),
+        ],
+    ),
     SlideSpec(
         slide_id="sim-experiment",
         part="Part 1 · Agent Simulation",
         part_num=1,
         topic_tag="Evaluation (Simulation)",
-        title="Agent Simulation — Pre-Launch CI Evaluation",
+        title="Agent Simulation — Pre-Launch CI Gate Results",
         source_png="Screenshot 2026-12-07 2.50.09 PM.png",
         out_png="01_sim_experiment.png",
         console_url=URLS["pr1_fail"],
@@ -150,19 +210,19 @@ SLIDES: list[SlideSpec] = [
             ),
             Callout(
                 num=3,
-                box=(1270, 404, 1655, 616),
-                anchor="tr",
-                label="Tool-Call Trace",
-                script="Every scenario exposes full turn counts, tool calls, and raw payloads inline.",
-                radius=16,
-            ),
-            Callout(
-                num=4,
                 box=(2036, 404, 2236, 508),
                 anchor="tr",
                 label="Adaptive Rubric",
                 script="Per-persona rubrics pinpoint exact pass ratios and issue counts for rapid fixes.",
                 radius=14,
+            ),
+            Callout(
+                num=4,
+                box=(1270, 404, 1655, 616),
+                anchor="tr",
+                label="Tool-Call Trace",
+                script="Every scenario exposes full turn counts, tool calls, and raw payloads inline.",
+                radius=16,
             ),
         ],
         presenter_cue=(
@@ -203,19 +263,19 @@ SLIDES: list[SlideSpec] = [
             ),
             Callout(
                 num=3,
-                box=(492, 428, 1352, 606),
-                anchor="mr",
-                label="Judge Rationale",
-                script="The judge names the exact rule broken: calling process_return before customer confirmation.",
-                radius=16,
-            ),
-            Callout(
-                num=4,
                 box=(1342, 322, 1502, 386),
                 anchor="mr",
                 label="1-Click Trace Link",
                 script="Click See trace to inspect the exact failing conversation and tool payload.",
                 radius=14,
+            ),
+            Callout(
+                num=4,
+                box=(492, 428, 1352, 606),
+                anchor="mr",
+                label="Judge Rationale",
+                script="The judge names the exact rule broken: calling process_return before customer confirmation.",
+                radius=16,
             ),
             Callout(
                 num=5,
@@ -252,6 +312,14 @@ SLIDES: list[SlideSpec] = [
             ),
             Callout(
                 num=2,
+                box=(2132, 342, 2445, 400),
+                anchor="ml",
+                label="Recommended Alerts",
+                script="Wires Cloud Monitoring alerts — including our Quality Drift Alert (1199465423024850191) below 80%.",
+                radius=14,
+            ),
+            Callout(
+                num=3,
                 box=(412, 272, 754, 570),
                 anchor="bl",
                 label="Dashboard Sub-Tabs",
@@ -259,7 +327,7 @@ SLIDES: list[SlideSpec] = [
                 radius=16,
             ),
             Callout(
-                num=3,
+                num=4,
                 box=(792, 404, 2438, 588),
                 anchor="tl",
                 label="Live Traffic KPIs",
@@ -267,20 +335,12 @@ SLIDES: list[SlideSpec] = [
                 radius=16,
             ),
             Callout(
-                num=4,
+                num=5,
                 box=(798, 792, 2438, 996),
                 anchor="tl",
                 label="OTel Latency & Tokens",
                 script="OpenTelemetry surfaces P95 latency and exact input/output tokens for SREs and FinOps.",
                 radius=16,
-            ),
-            Callout(
-                num=5,
-                box=(2132, 342, 2445, 400),
-                anchor="ml",
-                label="Recommended Alerts",
-                script="Wires Cloud Monitoring alerts — including our Quality Drift Alert (1199465423024850191) below 80%.",
-                radius=14,
             ),
         ],
     ),
@@ -303,7 +363,7 @@ SLIDES: list[SlideSpec] = [
                 box=(442, 342, 2468, 536),
                 anchor="tl",
                 label="Active Revision Status",
-                script="At a glance, 100% of live traffic runs cleanly on runtimeRevisions/3.",
+                script="At a glance, 100% of live traffic serves cleanly on the latest immutable revision.",
                 radius=16,
             ),
             Callout(
@@ -319,7 +379,7 @@ SLIDES: list[SlideSpec] = [
                 box=(446, 762, 2046, 938),
                 anchor="mr",
                 label="Version Audit Trail",
-                script="Immutable history tracks runtimeRevisions/3 (gemini-4-hydrogen) over earlier builds for instant recovery.",
+                script="Immutable history tracks gemini-4-hydrogen builds (now live on runtimeRevisions/4) for instant recovery.",
                 radius=16,
             ),
         ],
@@ -348,19 +408,19 @@ SLIDES: list[SlideSpec] = [
             ),
             Callout(
                 num=2,
-                box=(452, 1042, 2248, 1160),
-                anchor="mr",
-                label="503 Fault Surfacing",
-                script="Red Error badges isolate upstream OMS/warehouse 503 outages from model mistakes immediately.",
-                radius=14,
-            ),
-            Callout(
-                num=3,
                 box=(1582, 642, 1948, 1002),
                 anchor="tr",
                 label="Latency & Token Cost",
                 script="Spot slow or expensive turns instantly using side-by-side duration and token columns.",
                 radius=16,
+            ),
+            Callout(
+                num=3,
+                box=(452, 1042, 2248, 1160),
+                anchor="mr",
+                label="503 Fault Surfacing",
+                script="Red Error badges isolate upstream OMS/warehouse 503 outages from model mistakes immediately.",
+                radius=14,
             ),
         ],
     ),
@@ -469,14 +529,6 @@ SLIDES: list[SlideSpec] = [
         callouts=[
             Callout(
                 num=1,
-                box=(680, 610, 1520, 1080),
-                anchor="tl",
-                label="Discovered Agent Node",
-                script="Cloud Console auto-discovers northstar-retail-returns with zero manual architecture diagrams to maintain.",
-                radius=22,
-            ),
-            Callout(
-                num=2,
                 box=(442, 212, 938, 274),
                 anchor="mr",
                 label="Live Traffic Edges",
@@ -484,17 +536,113 @@ SLIDES: list[SlideSpec] = [
                 radius=14,
             ),
             Callout(
-                num=3,
+                num=2,
                 box=(1938, 312, 2478, 1188),
                 anchor="tl",
                 label="App Hub & Golden Signals",
                 script="Register workloads into App Hub and track alerts alongside Traffic, Errors, Latency, Saturation.",
                 radius=18,
             ),
+            Callout(
+                num=3,
+                box=(680, 610, 1520, 1080),
+                anchor="tl",
+                label="Discovered Agent Node",
+                script="Cloud Console auto-discovers northstar-retail-returns with zero manual architecture diagrams to maintain.",
+                radius=22,
+            ),
         ],
         presenter_cue=(
             "T-15m warmup for live edges: uv run python scripts/prepopulate_observability.py --sessions 10"
         ),
+    ),
+    SlideSpec(
+        slide_id="sessions",
+        part="Part 2 · Agent Observability",
+        part_num=4,
+        topic_tag="Sessions",
+        title="Sessions — Managed History & Playground Replay",
+        source_png="Screenshot 2026-12-07 4.58.07 PM.png",
+        out_png="09_sessions.png",
+        console_url=URLS["runtime_overview"],
+        console_label="Runtime Sessions",
+        opening_script=(
+            "Managed Sessions store every multi-turn conversation automatically so teams can audit or replay any interaction."
+        ),
+        callouts=[
+            Callout(
+                num=1,
+                box=(1355, 200, 1525, 265),
+                anchor="tl",
+                label="Managed Sessions Tab",
+                script="Agent Engine persists full multi-turn state automatically with zero custom database plumbing.",
+                radius=14,
+            ),
+            Callout(
+                num=2,
+                box=(2148, 568, 2398, 632),
+                anchor="ml",
+                label="Open in Playground",
+                script="Click Open in Playground on any live session to replay and debug it interactively.",
+                radius=12,
+            ),
+            Callout(
+                num=3,
+                box=(465, 530, 1850, 995),
+                anchor="mr",
+                label="Auditable Traffic Log",
+                script="Filter sessions by user label (healthy, policy_edge, tool_error) and active timestamps instantly.",
+                radius=16,
+            ),
+        ],
+    ),
+    SlideSpec(
+        slide_id="playground",
+        part="Part 2 · Agent Observability",
+        part_num=4,
+        topic_tag="Playground",
+        title="Playground — Live Replay & Correlated Logs Drawer",
+        source_png="Screenshot 2026-12-07 4.58.27 PM.png",
+        out_png="10_playground.png",
+        console_url=URLS["runtime_overview"],
+        console_label="Runtime Playground",
+        opening_script=(
+            "Playground lets engineers and reviewers replay live sessions or test guardrails alongside real-time traces and logs."
+        ),
+        callouts=[
+            Callout(
+                num=1,
+                box=(518, 265, 1045, 326),
+                anchor="mr",
+                label="Live Session Picker",
+                script="Load any captured session or start a fresh chat directly against deployed runtimeRevisions/4.",
+                radius=12,
+            ),
+            Callout(
+                num=2,
+                box=(1212, 402, 1562, 456),
+                anchor="mr",
+                label="Events & Traces Toggle",
+                script="Toggle Events and Traces inline to inspect every reasoning step inside the chat.",
+                radius=12,
+            ),
+            Callout(
+                num=3,
+                box=(1270, 636, 2458, 982),
+                anchor="tl",
+                label="Tool & 503 Replay",
+                script="Watch live tool calls (lookup_order) and surfaced ORDER_SERVICE_503 errors replay turn by turn.",
+                radius=16,
+            ),
+            Callout(
+                num=4,
+                box=(418, 1054, 2465, 1312),
+                anchor="tl",
+                label="Synchronized Logs Drawer",
+                script="The docked Logs drawer streams correlated runtime tracebacks right beneath the failing chat turn.",
+                radius=16,
+            ),
+        ],
     ),
 ]
 
@@ -549,6 +697,7 @@ DASHBOARD_SUBTAB_CARDS: list[TopicCard] = [
 ]
 
 
+# Sessions & Playground are now full annotated slides above — only Identity, Security, Memories remain here
 RUNTIME_GOVERNANCE_CARDS: list[TopicCard] = [
     TopicCard(
         topic="Identity",
@@ -569,24 +718,6 @@ RUNTIME_GOVERNANCE_CARDS: list[TopicCard] = [
         console_label="Runtime",
     ),
     TopicCard(
-        topic="Sessions",
-        parent_section="northstar-retail-returns → Sessions",
-        script=(
-            "Managed multi-turn conversation state preserves context automatically and lets teams audit full customer escalations."
-        ),
-        console_url=URLS["runtime_overview"],
-        console_label="Runtime",
-    ),
-    TopicCard(
-        topic="Playground",
-        parent_section="northstar-retail-returns → Playground",
-        script=(
-            "Zero-code live chat workbench — try returning final-sale ORD-1003 right now to watch guardrails hold."
-        ),
-        console_url=URLS["runtime_overview"],
-        console_label="Runtime",
-    ),
-    TopicCard(
         topic="Memories",
         parent_section="northstar-retail-returns → Memories",
         script=(
@@ -599,7 +730,7 @@ RUNTIME_GOVERNANCE_CARDS: list[TopicCard] = [
 
 
 # ---------------------------------------------------------------------------
-# 1. Anti-Aliased Screenshot Annotator (2x Supersampled RGBA Overlay)
+# 1. Anti-Aliased QA Preview Annotator (2x Supersampled RGBA Overlay)
 # ---------------------------------------------------------------------------
 
 def _clamp(val: int, lo: int, hi: int) -> int:
@@ -636,6 +767,7 @@ def _badge_center(
 
 
 def annotate_screenshot(slide: SlideSpec) -> Path:
+    """Save a high-resolution annotated QA preview PNG to ``artifacts/annotated_screenshots/``."""
     src_path = SCREENSHOTS_DIR / slide.source_png
     if not src_path.exists():
         raise FileNotFoundError(f"Missing screenshot: {src_path}")
@@ -654,7 +786,7 @@ def annotate_screenshot(slide: SlideSpec) -> Path:
     font_num = ImageFont.truetype(FONT_LATO_BLACK, int(31 * s))
 
     coral_stroke = (255, 59, 48, 255)
-    coral_fill = (255, 59, 48, 24)
+    coral_fill = (255, 59, 48, 22)
     shadow_ring = (8, 12, 20, 185)
     badge_bg = (239, 45, 38, 255)
     white = (255, 255, 255, 255)
@@ -712,20 +844,22 @@ def annotate_screenshot(slide: SlideSpec) -> Path:
     return out_path
 
 
-def _encode_web_png(png_path: Path, max_width: int = 1560) -> str:
-    """Return a crisp, web-optimized base64 PNG data URI for self-contained HTML."""
-    im = Image.open(png_path).convert("RGB")
-    if im.width > max_width:
-        ratio = max_width / im.width
-        im = im.resize((max_width, int(round(im.height * ratio))), Image.Resampling.LANCZOS)
-    buf = io.BytesIO()
-    im.save(buf, format="PNG", optimize=True, compress_level=9)
+def _encode_raw_web_png(src_path: Path, max_width: int = 1440) -> tuple[str, int, int]:
+    """Return a crisp base64 data URI of the clean raw screenshot + native (w, h)."""
+    with Image.open(src_path) as orig:
+        orig_w, orig_h = orig.size
+        im = orig.convert("RGB")
+        if im.width > max_width:
+            ratio = max_width / im.width
+            im = im.resize((max_width, int(round(im.height * ratio))), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, format="PNG", optimize=True, compress_level=9)
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-    return f"data:image/png;base64,{b64}"
+    return f"data:image/png;base64,{b64}", orig_w, orig_h
 
 
 def _encode_pdf_image_bytes(png_path: Path, max_width: int = 1600) -> bytes:
-    """Return a crisp resized PNG byte buffer for fast, sharp fpdf2 embedding."""
+    """Return a crisp resized PNG byte buffer for fpdf2 embedding."""
     im = Image.open(png_path).convert("RGB")
     if im.width > max_width:
         ratio = max_width / im.width
@@ -736,35 +870,59 @@ def _encode_pdf_image_bytes(png_path: Path, max_width: int = 1600) -> bytes:
 
 
 # ---------------------------------------------------------------------------
-# 2. Concise Teleprompter HTML Generator (Zero External CDNs)
+# 2. Interactive Side-Column HTML Generator (Unobstructive SVG Connectors)
 # ---------------------------------------------------------------------------
 
 def _esc(s: str) -> str:
     return html_lib.escape(s, quote=True)
 
 
-def build_html(annotated_paths: dict[str, Path]) -> str:
+def build_html() -> str:
     slide_blocks: list[str] = []
 
     def render_slide(slide: SlideSpec, idx: int) -> str:
-        data_uri = _encode_web_png(annotated_paths[slide.slide_id])
+        src_path = SCREENSHOTS_DIR / slide.source_png
+        data_uri, orig_w, orig_h = _encode_raw_web_png(src_path)
+
+        # Ensure callouts are strictly top-to-bottom ordered by y_mid to avoid tangled lines
+        ordered_callouts = sorted(slide.callouts, key=lambda c: (c.y_mid, c.num))
+
         extra_links_html = "".join(
             f'<a class="console-link secondary" href="{_esc(url)}" target="_blank" rel="noopener">{_esc(lbl)} &#8599;</a>'
             for lbl, url in slide.extra_links
         )
-        callouts_html = []
-        for c in slide.callouts:
-            callouts_html.append(
+
+        anchors_html: list[str] = []
+        cards_html: list[str] = []
+        for display_idx, c in enumerate(ordered_callouts, start=1):
+            anchor_key = f"{slide.slide_id}-{display_idx}"
+            x1, y1, x2, y2 = c.box
+            left_pct = (x1 / orig_w) * 100.0
+            top_pct = (y1 / orig_h) * 100.0
+            width_pct = ((x2 - x1) / orig_w) * 100.0
+            height_pct = ((y2 - y1) / orig_h) * 100.0
+            # Keep small corner badge cleanly inside top/left canvas bounds
+            badge_cls = "hl-num inside" if top_pct < 3.5 else "hl-num"
+
+            anchors_html.append(
+                f'<button type="button" class="hl-box" data-anchor="{_esc(anchor_key)}" '
+                f'style="left:{left_pct:.3f}%;top:{top_pct:.3f}%;width:{width_pct:.3f}%;height:{height_pct:.3f}%;" '
+                f'aria-label="Highlight {display_idx}: {_esc(c.label)}">'
+                f'<span class="{badge_cls}">{display_idx}</span>'
+                f"</button>"
+            )
+            cards_html.append(
                 f"""
-                <div class="callout-card">
-                  <span class="callout-badge">{c.num}</span>
+                <div class="callout-card" data-card="{_esc(anchor_key)}" tabindex="0">
+                  <span class="callout-badge">{display_idx}</span>
                   <div class="callout-body">
-                    <span class="callout-label">{_esc(c.label)}:</span>
-                    <span class="callout-text">{_esc(c.script)}</span>
+                    <span class="callout-label">{_esc(c.label)}</span>
+                    <p class="callout-text">{_esc(c.script)}</p>
                   </div>
                 </div>
                 """
             )
+
         cue_html = ""
         if slide.presenter_cue:
             cue_html = f"""
@@ -773,6 +931,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
               <span>{_esc(slide.presenter_cue)}</span>
             </div>
             """
+
         return f"""
         <section class="slide" id="{_esc(slide.slide_id)}">
           <div class="slide-head">
@@ -792,17 +951,22 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
             <p>&ldquo;{_esc(slide.opening_script)}&rdquo;</p>
           </div>
 
-          <figure class="shot-frame">
-            <img
-              src="{data_uri}"
-              alt="{_esc(slide.title)} annotated Console view"
-              class="shot-img"
-              data-zoomable="true"
-            />
-          </figure>
-
-          <div class="callouts-grid">
-            {''.join(callouts_html)}
+          <div class="slide-stage" data-stage="{_esc(slide.slide_id)}">
+            <div class="shot-wrap">
+              <img
+                src="{data_uri}"
+                alt="{_esc(slide.title)} Cloud Console view"
+                class="shot-img"
+                data-zoomable="true"
+              />
+              <div class="overlay-layer">
+                {''.join(anchors_html)}
+              </div>
+            </div>
+            <svg class="connector-svg" aria-hidden="true"></svg>
+            <div class="side-callouts">
+              {''.join(cards_html)}
+            </div>
           </div>
           {cue_html}
         </section>
@@ -829,6 +993,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
                 </article>
                 """
             )
+        cols_cls = "topic-cards-grid cols-3" if len(cards) == 3 else "topic-cards-grid"
         return f"""
         <section class="slide card-section" id="{_esc(sec_id)}">
           <div class="slide-head">
@@ -837,45 +1002,46 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
               <h2>{_esc(title)}</h2>
             </div>
           </div>
-          <div class="topic-cards-grid">
+          <div class="{cols_cls}">
             {''.join(cards_html)}
           </div>
         </section>
         """
 
-    # PART 1 · AGENT SIMULATION (CI / Pre-Launch)
+    # PART 1 · AGENT SIMULATION (CI / Pre-Launch): Slides 1-3
     slide_blocks.append(
         """
         <div class="chapter-banner chapter-sim" id="part-simulation">
           <div class="chapter-top">
             <span class="chapter-badge sim">PART 1 &middot; AGENT SIMULATION (CI / PRE-LAUNCH)</span>
-            <span class="chapter-meta">Slides 1&ndash;2 &middot; Evaluation &amp; Automatic Issue Clusters</span>
+            <span class="chapter-meta">Slides 1&ndash;3 &middot; Generate Sessions, Multi-Turn CI Gate &amp; Automatic Issue Clusters</span>
           </div>
           <p class="chapter-note">
             <strong>Console location:</strong> inside <code>Agents &rarr; Evaluation</code>
             (no separate &lsquo;Simulation&rsquo; sidebar button &mdash; <code>Starting prompt</code> +
             <code>Conversation plan</code> + <code>Agent data</code> + <code>Top issue clusters</code>
-            <strong>IS Agent Simulation</strong>, created via <code>New evaluation &rarr; Simulate sessions</code>
-            or CI <code>user_simulator_config</code>).
+            <strong>IS Agent Simulation</strong>, created via <code>New experiment &rarr; Generate sessions</code>
+            / <code>Simulate sessions</code> or CI <code>user_simulator_config</code>).
           </p>
         </div>
         """
     )
     slide_blocks.append(render_slide(SLIDES[0], 1))
     slide_blocks.append(render_slide(SLIDES[1], 2))
+    slide_blocks.append(render_slide(SLIDES[2], 3))
 
-    # PART 2 · AGENT OBSERVABILITY (CD / Live Runtime)
+    # PART 2 · AGENT OBSERVABILITY (CD / Live Runtime): Slides 4-11 + Sub-Tabs + Governance
     slide_blocks.append(
         """
         <div class="chapter-banner chapter-obs" id="part-observability">
           <div class="chapter-top">
             <span class="chapter-badge obs">PART 2 &middot; AGENT OBSERVABILITY (CD / LIVE RUNTIME)</span>
-            <span class="chapter-meta">Slides 3&ndash;8 &amp; 10 Live Tabs &middot; Dashboard, Revisions, Traces, Topology, Online Monitor &amp; Governance</span>
+            <span class="chapter-meta">Slides 4&ndash;11 &amp; 8 Live Tabs &middot; Dashboard, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
           </div>
         </div>
         """
     )
-    slide_blocks.append(render_slide(SLIDES[2], 3))
+    slide_blocks.append(render_slide(SLIDES[3], 4))
     slide_blocks.append(
         render_card_section(
             sec_id="dashboard-subtabs",
@@ -885,17 +1051,19 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
             cards=DASHBOARD_SUBTAB_CARDS,
         )
     )
-    slide_blocks.append(render_slide(SLIDES[3], 4))
     slide_blocks.append(render_slide(SLIDES[4], 5))
     slide_blocks.append(render_slide(SLIDES[5], 6))
     slide_blocks.append(render_slide(SLIDES[6], 7))
     slide_blocks.append(render_slide(SLIDES[7], 8))
+    slide_blocks.append(render_slide(SLIDES[8], 9))
+    slide_blocks.append(render_slide(SLIDES[9], 10))
+    slide_blocks.append(render_slide(SLIDES[10], 11))
     slide_blocks.append(
         render_card_section(
             sec_id="runtime-governance",
             part_label="Part 2 · Agent Observability",
             part_num=4,
-            title="Runtime Governance & Workbench — Identity, Security, Sessions, Playground & Memories",
+            title="Runtime Governance & Memory — Identity, Security & Memories",
             cards=RUNTIME_GOVERNANCE_CARDS,
         )
     )
@@ -918,7 +1086,8 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       --border: #E2E8F0;
       --blue: #1A73E8;
       --blue-soft: #E8F0FE;
-      --coral: #EF2D26;
+      --coral: #EA580C;
+      --coral-strong: #EF4444;
       --amber: #B45309;
       --amber-soft: #FFFBEB;
       --navy: #0B192C;
@@ -933,7 +1102,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       background: var(--bg);
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      line-height: 1.5;
+      line-height: 1.48;
       -webkit-font-smoothing: antialiased;
     }}
 
@@ -963,7 +1132,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       width: 9px;
       height: 9px;
       border-radius: 999px;
-      background: var(--coral);
+      background: var(--coral-strong);
     }}
     .topbar-nav {{
       display: flex;
@@ -993,9 +1162,9 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
     .print-btn:hover {{ filter: brightness(1.1); }}
 
     .container {{
-      max-width: 1160px;
+      max-width: 1360px;
       margin: 0 auto;
-      padding: 20px 18px 56px;
+      padding: 18px 18px 56px;
     }}
 
     /* Compact Teleprompter Header */
@@ -1003,8 +1172,8 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       background: linear-gradient(135deg, #0B192C 0%, #172B4D 100%);
       color: #F8FAFC;
       border-radius: 14px;
-      padding: 22px 26px;
-      margin-bottom: 20px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
       box-shadow: 0 8px 24px rgba(11, 25, 44, 0.16);
     }}
     .hero-top {{
@@ -1013,11 +1182,11 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       align-items: baseline;
       gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }}
     .hero h1 {{
       margin: 0;
-      font-size: 24px;
+      font-size: 23px;
       font-weight: 800;
       letter-spacing: -0.02em;
     }}
@@ -1034,7 +1203,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       display: flex;
       flex-wrap: wrap;
       gap: 7px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }}
     .meta-chip {{
       background: rgba(255, 255, 255, 0.09);
@@ -1055,12 +1224,12 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 10px;
-      padding: 10px 14px;
+      padding: 9px 14px;
       color: #F8FAFC;
       text-decoration: none;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }}
     .roadmap-pill.sim {{ border-left: 4px solid #F87171; }}
     .roadmap-pill.obs {{ border-left: 4px solid #34D399; }}
@@ -1072,18 +1241,18 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       letter-spacing: 0.06em;
       color: #93C5FD;
     }}
-    .roadmap-name {{ font-size: 13.5px; font-weight: 700; }}
+    .roadmap-name {{ font-size: 13px; font-weight: 700; }}
 
-    /* Bold Chapter Dividers (Part 1 Simulation / Part 2 Observability) */
+    /* Bold Chapter Dividers */
     .chapter-banner {{
       border-radius: 12px;
-      padding: 13px 18px;
+      padding: 12px 18px;
       margin: 22px 0 14px;
       border: 1px solid var(--border);
     }}
     .chapter-sim {{
       background: linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 100%);
-      border-left: 5px solid var(--coral);
+      border-left: 5px solid var(--coral-strong);
     }}
     .chapter-obs {{
       background: linear-gradient(90deg, #ECFDF5 0%, #EFF6FF 100%);
@@ -1109,8 +1278,8 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       color: var(--muted);
     }}
     .chapter-note {{
-      margin: 7px 0 0;
-      font-size: 13px;
+      margin: 6px 0 0;
+      font-size: 12.8px;
       color: #1E293B;
       line-height: 1.45;
     }}
@@ -1118,7 +1287,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       background: rgba(15, 23, 42, 0.07);
       padding: 1px 5px;
       border-radius: 4px;
-      font-size: 12px;
+      font-size: 11.8px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }}
 
@@ -1127,8 +1296,8 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px 24px 22px;
-      margin-bottom: 20px;
+      padding: 18px 22px 20px;
+      margin-bottom: 18px;
       box-shadow: var(--shadow);
     }}
     .slide-head {{
@@ -1137,7 +1306,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       align-items: center;
       gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }}
     .slide-title-wrap {{
       display: flex;
@@ -1160,7 +1329,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
 
     .slide h2 {{
       margin: 0;
-      font-size: 19px;
+      font-size: 18.5px;
       font-weight: 800;
       letter-spacing: -0.015em;
     }}
@@ -1192,13 +1361,13 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       border-color: var(--border);
     }}
 
-    /* Teleprompter SAY line */
+    /* Teleprompter SAY Line */
     .opening-script {{
       background: #F8FAFC;
       border: 1px solid var(--border);
       border-left: 4px solid var(--blue);
       border-radius: 8px;
-      padding: 10px 14px;
+      padding: 9px 14px;
       margin-bottom: 14px;
       display: flex;
       align-items: center;
@@ -1216,18 +1385,26 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
     }}
     .opening-script p {{
       margin: 0;
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 600;
       color: #0F172A;
     }}
 
-    /* Screenshot Frame */
-    .shot-frame {{
-      margin: 0 0 14px;
+    /* 2-Column Interactive Stage: Screenshot Left + 1..N Cards Right + SVG Connectors */
+    .slide-stage {{
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1.92fr) minmax(290px, 1fr);
+      gap: 38px;
+      align-items: start;
+    }}
+    .shot-wrap {{
+      position: relative;
       background: #0F172A;
       border-radius: 10px;
-      padding: 8px;
+      padding: 6px;
       border: 1px solid #1E293B;
+      z-index: 1;
     }}
     .shot-img {{
       display: block;
@@ -1236,11 +1413,79 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       border-radius: 6px;
       cursor: zoom-in;
     }}
+    .overlay-layer {{
+      position: absolute;
+      inset: 6px;
+      pointer-events: none;
+    }}
+    .hl-box {{
+      position: absolute;
+      pointer-events: auto;
+      padding: 0;
+      margin: 0;
+      border: 2px solid rgba(239, 68, 68, 0.72);
+      background: rgba(239, 68, 68, 0.05);
+      border-radius: 6px;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.45);
+      cursor: pointer;
+      transition: opacity 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }}
+    .hl-box:focus-visible {{
+      outline: 2px solid #FFFFFF;
+      outline-offset: 1px;
+    }}
+    .hl-num {{
+      position: absolute;
+      top: -10px;
+      left: -10px;
+      width: 21px;
+      height: 21px;
+      border-radius: 999px;
+      background: var(--coral-strong);
+      color: #FFFFFF;
+      border: 1.5px solid #FFFFFF;
+      font-size: 11px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+      line-height: 1;
+    }}
+    .hl-num.inside {{
+      top: 3px;
+      left: 3px;
+    }}
 
-    /* Crisp Numbered Teleprompter Callouts */
-    .callouts-grid {{
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Unobstructive SVG Bezier Connector Layer */
+    .connector-svg {{
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 3;
+      overflow: visible;
+    }}
+    .conn-path {{
+      fill: none;
+      stroke: rgba(234, 88, 12, 0.36);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 3;
+      stroke-linecap: round;
+      transition: opacity 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease;
+    }}
+    .conn-dot {{
+      fill: rgba(234, 88, 12, 0.55);
+      transition: opacity 0.16s ease, fill 0.16s ease;
+    }}
+
+    /* Right-Side Stacked Numbered Teleprompter Cards */
+    .side-callouts {{
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
       gap: 10px;
     }}
     .callout-card {{
@@ -1249,36 +1494,79 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       gap: 10px;
       background: #F8FAFC;
       border: 1px solid var(--border);
+      border-left: 3px solid rgba(234, 88, 12, 0.45);
       border-radius: 9px;
       padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+    }}
+    .callout-card:focus-visible {{
+      outline: 2px solid var(--blue);
+      outline-offset: 1px;
     }}
     .callout-badge {{
       flex: 0 0 auto;
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       border-radius: 999px;
-      background: var(--coral);
+      background: var(--coral-strong);
       color: #FFFFFF;
       font-weight: 900;
-      font-size: 13px;
+      font-size: 12px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       margin-top: 1px;
     }}
     .callout-body {{
-      font-size: 13.8px;
-      color: #1E293B;
-      line-height: 1.45;
+      min-width: 0;
     }}
     .callout-label {{
+      display: block;
+      font-size: 13px;
       font-weight: 800;
       color: var(--ink);
-      margin-right: 4px;
+      margin-bottom: 2px;
+    }}
+    .callout-text {{
+      margin: 0;
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.42;
+    }}
+
+    /* Interactive Hover / Click-Pin Focus State */
+    .slide-stage.has-focus .hl-box {{ opacity: 0.28; }}
+    .slide-stage.has-focus .hl-box.is-active {{
+      opacity: 1;
+      border-color: #EF4444;
+      background: rgba(239, 68, 68, 0.13);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75), 0 0 14px rgba(239, 68, 68, 0.45);
+      z-index: 5;
+    }}
+    .slide-stage.has-focus .callout-card {{ opacity: 0.58; }}
+    .slide-stage.has-focus .callout-card.is-active {{
+      opacity: 1;
+      background: #FFF7ED;
+      border-color: #FDBA74;
+      border-left-color: var(--coral-strong);
+      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.14);
+    }}
+    .slide-stage.has-focus .conn-path {{ opacity: 0.14; }}
+    .slide-stage.has-focus .conn-path.is-active {{
+      opacity: 0.95;
+      stroke: #EA580C;
+      stroke-width: 2.2;
+      stroke-dasharray: none;
+    }}
+    .slide-stage.has-focus .conn-dot {{ opacity: 0.14; }}
+    .slide-stage.has-focus .conn-dot.is-active {{
+      opacity: 1;
+      fill: #EA580C;
     }}
 
     .presenter-cue {{
-      margin-top: 10px;
+      margin-top: 12px;
       background: var(--amber-soft);
       border: 1px solid #FDE68A;
       border-radius: 8px;
@@ -1305,12 +1593,15 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }}
+    .topic-cards-grid.cols-3 {{
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }}
     .topic-card {{
       background: #F8FAFC;
       border: 1px solid var(--border);
-      border-left: 3px solid var(--coral);
+      border-left: 3px solid var(--coral-strong);
       border-radius: 10px;
-      padding: 12px 14px;
+      padding: 11px 14px;
     }}
     .topic-card-top {{
       display: flex;
@@ -1334,12 +1625,12 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
     .card-console-link:hover {{ text-decoration: underline; }}
     .topic-card h3 {{
       margin: 0 0 4px;
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 800;
     }}
     .card-say {{
       margin: 0;
-      font-size: 13.8px;
+      font-size: 13.3px;
       color: #1E293B;
     }}
 
@@ -1410,27 +1701,34 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       border-radius: 10px;
     }}
 
-    @media (max-width: 900px) {{
-      .roadmap-bar, .cheat-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-      .callouts-grid, .topic-cards-grid {{ grid-template-columns: 1fr; }}
+    /* Responsive Narrow Viewport Fallback: Clean Vertical Stack, No Broken Lines */
+    @media (max-width: 960px) {{
+      .slide-stage {{
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }}
+      .connector-svg {{ display: none !important; }}
+      .roadmap-bar, .cheat-grid, .topic-cards-grid, .topic-cards-grid.cols-3 {{
+        grid-template-columns: 1fr;
+      }}
     }}
 
     @media print {{
       @page {{ size: landscape; margin: 10mm; }}
       body {{ background: #FFFFFF; }}
-      .topbar, .lightbox {{ display: none !important; }}
+      .topbar, .lightbox, .connector-svg {{ display: none !important; }}
       .container {{ max-width: 100%; padding: 0; }}
+      .slide-stage {{ grid-template-columns: 1.65fr 1fr; gap: 16px; }}
       .hero, .slide, .cheatsheet {{
         box-shadow: none !important;
         page-break-after: always;
         break-after: page;
         margin-bottom: 0;
       }}
-      .callout-card, .topic-card, .opening-script, .shot-frame {{
+      .callout-card, .topic-card, .opening-script, .shot-wrap {{
         break-inside: avoid;
         page-break-inside: avoid;
       }}
-      .shot-img {{ max-height: 100mm; width: auto; margin: 0 auto; }}
     }}
   </style>
 </head>
@@ -1447,6 +1745,8 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       <a href="#revisions">Revisions</a>
       <a href="#traces-list">Traces</a>
       <a href="#topology">Topology</a>
+      <a href="#sessions">Sessions</a>
+      <a href="#playground">Playground</a>
       <a href="#runtime-governance">Governance</a>
       <a href="#live-cheatsheet">URLs</a>
     </nav>
@@ -1457,22 +1757,22 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
     <section class="hero">
       <div class="hero-top">
         <h1>Northstar Retail Returns — Cloud Console Talk-Track</h1>
-        <span class="hero-badge">17/17 Topics &middot; PR #1 59.2% &rarr; PR #2 100.0%</span>
+        <span class="hero-badge">17/17 Topics &middot; 11 Annotated Views &middot; PR #1 59.2% &rarr; PR #2 100.0%</span>
       </div>
       <div class="meta-chips">
         <span class="meta-chip">{PROJECT_ID}</span>
-        <span class="meta-chip">{AGENT_NAME} (runtimeRevisions/3)</span>
+        <span class="meta-chip">{AGENT_NAME} ({LIVE_REVISION})</span>
         <span class="meta-chip">Engine {ENGINE_ID} · us-central1</span>
         <span class="meta-chip">{MODEL_NAME} @ global</span>
       </div>
       <div class="roadmap-bar">
         <a class="roadmap-pill sim" href="#part-simulation">
           <span class="roadmap-step">Part 1 &middot; Agent Simulation (CI / Pre-Launch)</span>
-          <span class="roadmap-name">Agents &rarr; Evaluation: PR #1 FAIL vs PR #2 PASS &amp; Issue Clusters</span>
+          <span class="roadmap-name">Agents &rarr; Evaluation: Generate Sessions, PR #1 FAIL vs PR #2 PASS &amp; Issue Clusters</span>
         </a>
         <a class="roadmap-pill obs" href="#part-observability">
           <span class="roadmap-step">Part 2 &middot; Agent Observability (CD / Live Runtime)</span>
-          <span class="roadmap-name">Dashboard, Sub-Tabs, Revisions, Traces, Topology &amp; Governance</span>
+          <span class="roadmap-name">Dashboard, Sub-Tabs, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
         </a>
       </div>
     </section>
@@ -1492,7 +1792,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
         </div>
         <div class="cheat-item">
           <a href="{_esc(URLS['dashboard'])}" target="_blank" rel="noopener">Runtime Dashboard ({ENGINE_ID}) &#8599;</a>
-          <div class="cheat-desc">northstar-retail-returns &middot; runtimeRevisions/3</div>
+          <div class="cheat-desc">northstar-retail-returns &middot; {LIVE_REVISION}</div>
         </div>
         <div class="cheat-item">
           <a href="{_esc(URLS['traces'])}" target="_blank" rel="noopener">Traces Explorer &#8599;</a>
@@ -1514,28 +1814,184 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
   </main>
 
   <div class="lightbox" id="lightbox" role="dialog" aria-label="Full-size screenshot preview">
-    <img id="lightbox-img" src="" alt="Expanded annotated screenshot" />
+    <img id="lightbox-img" src="" alt="Expanded screenshot" />
   </div>
 
   <script>
     (function () {{
-      var lb = document.getElementById("lightbox");
-      var lbImg = document.getElementById("lightbox-img");
-      var imgs = document.querySelectorAll('img[data-zoomable="true"]');
-      for (var i = 0; i < imgs.length; i++) {{
-        imgs[i].addEventListener("click", function (ev) {{
-          lbImg.src = ev.currentTarget.src;
-          lb.classList.add("open");
+      var SVG_NS = "http://www.w3.org/2000/svg";
+
+      function buildBezierPath(x1, y1, x2, y2) {{
+        var dx = Math.max(28, (x2 - x1) * 0.5);
+        var cx1 = x1 + dx * 0.7;
+        var cx2 = x2 - dx * 0.6;
+        return (
+          "M " + x1.toFixed(1) + " " + y1.toFixed(1) +
+          " C " + cx1.toFixed(1) + " " + y1.toFixed(1) +
+          ", " + cx2.toFixed(1) + " " + y2.toFixed(1) +
+          ", " + x2.toFixed(1) + " " + y2.toFixed(1)
+        );
+      }}
+
+      function drawStageConnectors(stage) {{
+        var svg = stage.querySelector(".connector-svg");
+        if (!svg) return;
+        if (window.innerWidth <= 960) {{
+          svg.innerHTML = "";
+          return;
+        }}
+        var sRect = stage.getBoundingClientRect();
+        if (sRect.width <= 0 || sRect.height <= 0) return;
+
+        svg.setAttribute("viewBox", "0 0 " + sRect.width + " " + sRect.height);
+        svg.innerHTML = "";
+
+        var activeKey = stage.getAttribute("data-active") || "";
+        var anchors = stage.querySelectorAll("[data-anchor]");
+        for (var i = 0; i < anchors.length; i++) {{
+          var anchor = anchors[i];
+          var key = anchor.getAttribute("data-anchor");
+          var card = stage.querySelector('[data-card="' + key + '"]');
+          if (!card) continue;
+
+          var aRect = anchor.getBoundingClientRect();
+          var cRect = card.getBoundingClientRect();
+          if (aRect.width === 0 || cRect.width === 0) continue;
+
+          var x1 = aRect.right - sRect.left;
+          var y1 = (aRect.top + aRect.bottom) / 2 - sRect.top;
+          var x2 = cRect.left - sRect.left;
+          var y2 = (cRect.top + cRect.bottom) / 2 - sRect.top;
+
+          var isAct = activeKey && activeKey === key;
+          var path = document.createElementNS(SVG_NS, "path");
+          path.setAttribute("d", buildBezierPath(x1, y1, x2, y2));
+          path.setAttribute("data-conn", key);
+          path.setAttribute("class", isAct ? "conn-path is-active" : "conn-path");
+          svg.appendChild(path);
+
+          var d1 = document.createElementNS(SVG_NS, "circle");
+          d1.setAttribute("cx", x1.toFixed(1));
+          d1.setAttribute("cy", y1.toFixed(1));
+          d1.setAttribute("r", "3");
+          d1.setAttribute("data-conn", key);
+          d1.setAttribute("class", isAct ? "conn-dot is-active" : "conn-dot");
+          svg.appendChild(d1);
+
+          var d2 = document.createElementNS(SVG_NS, "circle");
+          d2.setAttribute("cx", x2.toFixed(1));
+          d2.setAttribute("cy", y2.toFixed(1));
+          d2.setAttribute("r", "3");
+          d2.setAttribute("data-conn", key);
+          d2.setAttribute("class", isAct ? "conn-dot is-active" : "conn-dot");
+          svg.appendChild(d2);
+        }}
+      }}
+
+      function setStageFocus(stage, key) {{
+        if (key) {{
+          stage.classList.add("has-focus");
+          stage.setAttribute("data-active", key);
+        }} else {{
+          stage.classList.remove("has-focus");
+          stage.removeAttribute("data-active");
+        }}
+        var items = stage.querySelectorAll("[data-anchor], [data-card], [data-conn]");
+        for (var i = 0; i < items.length; i++) {{
+          var el = items[i];
+          var elKey =
+            el.getAttribute("data-anchor") ||
+            el.getAttribute("data-card") ||
+            el.getAttribute("data-conn");
+          if (key && elKey === key) {{
+            el.classList.add("is-active");
+          }} else {{
+            el.classList.remove("is-active");
+          }}
+        }}
+      }}
+
+      function wireStage(stage) {{
+        var pinned = "";
+        var targets = stage.querySelectorAll("[data-anchor], [data-card]");
+        for (var i = 0; i < targets.length; i++) {{
+          (function (el) {{
+            var key = el.getAttribute("data-anchor") || el.getAttribute("data-card");
+            el.addEventListener("mouseenter", function () {{
+              if (!pinned) setStageFocus(stage, key);
+            }});
+            el.addEventListener("mouseleave", function () {{
+              if (!pinned) setStageFocus(stage, "");
+            }});
+            el.addEventListener("focus", function () {{
+              if (!pinned) setStageFocus(stage, key);
+            }});
+            el.addEventListener("blur", function () {{
+              if (!pinned) setStageFocus(stage, "");
+            }});
+            el.addEventListener("click", function (ev) {{
+              ev.stopPropagation();
+              pinned = pinned === key ? "" : key;
+              setStageFocus(stage, pinned);
+            }});
+          }})(targets[i]);
+        }}
+
+        var img = stage.querySelector(".shot-img");
+        if (img) {{
+          img.addEventListener("load", function () {{
+            drawStageConnectors(stage);
+          }});
+        }}
+        if (typeof ResizeObserver !== "undefined") {{
+          var ro = new ResizeObserver(function () {{
+            drawStageConnectors(stage);
+          }});
+          ro.observe(stage);
+        }}
+        drawStageConnectors(stage);
+      }}
+
+      function initAll() {{
+        var stages = document.querySelectorAll(".slide-stage");
+        for (var i = 0; i < stages.length; i++) {{
+          wireStage(stages[i]);
+        }}
+        window.addEventListener("resize", function () {{
+          for (var j = 0; j < stages.length; j++) {{
+            drawStageConnectors(stages[j]);
+          }}
+        }});
+        window.addEventListener("load", function () {{
+          for (var j = 0; j < stages.length; j++) {{
+            drawStageConnectors(stages[j]);
+          }}
+        }});
+
+        var lb = document.getElementById("lightbox");
+        var lbImg = document.getElementById("lightbox-img");
+        var imgs = document.querySelectorAll('img[data-zoomable="true"]');
+        for (var k = 0; k < imgs.length; k++) {{
+          imgs[k].addEventListener("click", function (ev) {{
+            lbImg.src = ev.currentTarget.src;
+            lb.classList.add("open");
+          }});
+        }}
+        lb.addEventListener("click", function () {{
+          lb.classList.remove("open");
+        }});
+        document.addEventListener("keydown", function (ev) {{
+          if (ev.key === "Escape") {{
+            lb.classList.remove("open");
+          }}
         }});
       }}
-      lb.addEventListener("click", function () {{
-        lb.classList.remove("open");
-      }});
-      document.addEventListener("keydown", function (ev) {{
-        if (ev.key === "Escape") {{
-          lb.classList.remove("open");
-        }}
-      }});
+
+      if (document.readyState === "loading") {{
+        document.addEventListener("DOMContentLoaded", initAll);
+      }} else {{
+        initAll();
+      }}
     }})();
   </script>
 </body>
@@ -1544,7 +2000,7 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 3. Crisp Landscape Executive PDF Generator (fpdf2 + Unicode Lato Fonts)
+# 3. Optional Landscape PDF Export (Skipped under --html-only)
 # ---------------------------------------------------------------------------
 
 class TalkTrackPDF(FPDF):
@@ -1569,151 +2025,41 @@ class TalkTrackPDF(FPDF):
         self.cell(
             180,
             4,
-            f"Northstar Retail Returns  ·  Google Cloud Agent Platform Customer Talk-Track  ·  Project {PROJECT_ID}",
+            f"Northstar Retail Returns  ·  Google Cloud Agent Platform Talk-Track  ·  Project {PROJECT_ID}",
             align="L",
         )
         self.set_xy(215, 207.5)
         self.cell(52.4, 4, f"Page {page_num} of {total_pages}", align="R")
 
-    def draw_badge(self, cx: float, cy: float, r: float, num: int) -> None:
-        self.set_fill_color(239, 45, 38)
-        self.set_draw_color(239, 45, 38)
-        self.ellipse(cx - r, cy - r, r * 2, r * 2, style="F")
-        self.set_font("LatoHeavy", "", 8.5)
-        self.set_text_color(255, 255, 255)
-        self.set_xy(cx - r, cy - r + 0.5)
-        self.cell(r * 2, r * 2 - 0.8, str(num), align="C")
-
 
 def build_pdf(annotated_paths: dict[str, Path], out_pdf: Path) -> None:
     pdf = TalkTrackPDF()
-    total_pages = 1 + len(SLIDES) + 3
+    total_pages = len(SLIDES)
     page_w = 279.4
     margin_x = 12.0
     content_w = page_w - 2 * margin_x
 
-    # Page 1: Cover
-    pdf.add_page()
-    pdf.set_fill_color(11, 25, 44)
-    pdf.rect(0, 0, page_w, 86, style="F")
-    pdf.set_fill_color(239, 45, 38)
-    pdf.rect(0, 86, page_w, 2.2, style="F")
-
-    pdf.set_xy(margin_x, 14)
-    pdf.set_font("Lato", "B", 9.5)
-    pdf.set_text_color(147, 197, 253)
-    pdf.cell(content_w, 5, "GOOGLE CLOUD AGENT PLATFORM  ·  CUSTOMER WALKTHROUGH SCRIPT")
-
-    pdf.set_xy(margin_x, 22)
-    pdf.set_font("LatoHeavy", "", 24)
-    pdf.set_text_color(255, 255, 255)
-    pdf.cell(content_w, 11, "Northstar Retail Returns — Cloud Console Talk-Track")
-
-    chip_rows = [
-        [
-            (f"Project: {PROJECT_ID}", False),
-            (f"Agent: {AGENT_NAME} (runtimeRevisions/3)", False),
-            (f"Model: {MODEL_NAME} @ global", False),
-            ("Runtime: us-central1", False),
-        ],
-        [
-            ("PR #1: 59.2% (4 clusters) → PR #2: 100.0% (0 clusters)", True),
-            ("17/17 Console Topics Covered", True),
-        ],
-    ]
-    for row_i, row_chips in enumerate(chip_rows):
-        cx = margin_x
-        cy = 52.0 + row_i * 11.0
-        for ch, is_accent in row_chips:
-            pdf.set_font("Mono", "", 8.0)
-            tw = pdf.get_string_width(ch) + 8
-            if is_accent:
-                pdf.set_fill_color(6, 78, 59)
-                pdf.set_text_color(167, 243, 208)
-            else:
-                pdf.set_fill_color(30, 41, 59)
-                pdf.set_text_color(226, 232, 240)
-            pdf.rect(cx, cy, tw, 7.2, style="F", round_corners=True, corner_radius=2)
-            pdf.set_xy(cx, cy + 1.3)
-            pdf.cell(tw, 4.8, ch, align="C")
-            cx += tw + 3.5
-
-    pdf.draw_footer(1, total_pages)
-
-    part_colors = {
-        1: ((185, 28, 28), (254, 242, 242)),
-        2: ((23, 78, 166), (232, 240, 254)),
-        3: ((4, 120, 87), (236, 253, 245)),
-        4: ((107, 33, 168), (243, 232, 255)),
-    }
-
     for slide_idx, slide in enumerate(SLIDES, start=1):
         pdf.add_page()
-        page_num = 1 + slide_idx
-        fg, bg = part_colors[slide.part_num]
-        pdf.set_fill_color(*bg)
-        pdf.set_font("Lato", "B", 7.5)
-        part_w = pdf.get_string_width(slide.part.upper()) + 6
-        pdf.rect(margin_x, 8.5, part_w, 5.2, style="F", round_corners=True, corner_radius=1.5)
-        pdf.set_xy(margin_x, 9.1)
-        pdf.set_text_color(*fg)
-        pdf.cell(part_w, 4, slide.part.upper(), align="C")
-
-        pdf.set_xy(margin_x, 15.2)
-        pdf.set_font("LatoHeavy", "", 14.5)
+        pdf.set_xy(margin_x, 12)
+        pdf.set_font("LatoHeavy", "", 14)
         pdf.set_text_color(15, 23, 42)
-        pdf.cell(content_w, 6.8, slide.title)
-
-        say_y, say_h = 22.8, 10.5
-        pdf.set_fill_color(248, 250, 252)
-        pdf.set_draw_color(226, 232, 240)
-        pdf.rect(margin_x, say_y, content_w, say_h, style="FD", round_corners=True, corner_radius=2)
-        pdf.set_xy(margin_x + 4, say_y + 2.5)
-        pdf.set_font("Lato", "", 8.8)
-        pdf.set_text_color(30, 41, 59)
-        pdf.multi_cell(content_w - 8, 4.2, f"“{slide.opening_script}”")
-
-        rows_needed = (len(slide.callouts) + 1) // 2
-        row_box_h = 14.5
-        callouts_total_h = rows_needed * row_box_h + (rows_needed - 1) * 2.2
-        callouts_start_y = 204.2 - callouts_total_h
-
-        img_top_y = say_y + say_h + 2.6
-        avail_img_h = callouts_start_y - img_top_y - 3.0
+        pdf.cell(content_w, 7, slide.title)
         png_path = annotated_paths[slide.slide_id]
         with Image.open(png_path) as im:
             iw, ih = im.size
         aspect = iw / ih
-        draw_h = avail_img_h
-        draw_w = draw_h * aspect
-        if draw_w > content_w - 4.0:
-            draw_w = content_w - 4.0
-            draw_h = draw_w / aspect
-        img_x = margin_x + (content_w - draw_w) / 2
-        img_y = img_top_y + (avail_img_h - draw_h) / 2
-        pdf.image(io.BytesIO(_encode_pdf_image_bytes(png_path)), x=img_x, y=img_y, w=draw_w, h=draw_h)
-
-        c_col_w = (content_w - 4.0) / 2
-        for idx_c, c in enumerate(slide.callouts):
-            col = idx_c % 2
-            row = idx_c // 2
-            cx = margin_x if (len(slide.callouts) % 2 == 1 and idx_c == len(slide.callouts) - 1) else margin_x + col * (c_col_w + 4.0)
-            cw = content_w if (len(slide.callouts) % 2 == 1 and idx_c == len(slide.callouts) - 1) else c_col_w
-            cy = callouts_start_y + row * (row_box_h + 2.2)
-            pdf.set_fill_color(255, 255, 255)
-            pdf.set_draw_color(226, 232, 240)
-            pdf.rect(cx, cy, cw, row_box_h, style="FD", round_corners=True, corner_radius=2)
-            pdf.draw_badge(cx + 5.2, cy + 5.4, 3.0, c.num)
-            pdf.set_xy(cx + 10.0, cy + 1.8)
-            pdf.set_font("Lato", "B", 8.2)
-            pdf.set_text_color(15, 23, 42)
-            pdf.cell(cw - 12.0, 3.6, c.label)
-            pdf.set_xy(cx + 10.0, cy + 5.6)
-            pdf.set_font("Lato", "", 7.8)
-            pdf.set_text_color(51, 65, 85)
-            pdf.multi_cell(cw - 12.0, 3.6, c.script)
-
-        pdf.draw_footer(page_num, total_pages)
+        draw_h = 130.0
+        draw_w = min(content_w, draw_h * aspect)
+        draw_h = draw_w / aspect
+        pdf.image(
+            io.BytesIO(_encode_pdf_image_bytes(png_path)),
+            x=margin_x + (content_w - draw_w) / 2,
+            y=24,
+            w=draw_w,
+            h=draw_h,
+        )
+        pdf.draw_footer(slide_idx, total_pages)
 
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
     pdf.output(str(out_pdf))
@@ -1731,16 +2077,17 @@ def main() -> None:
     parser.add_argument(
         "--html-only",
         action="store_true",
-        help="Regenerate ONLY console_talk_track.html, reusing existing annotated PNGs and leaving PDF untouched.",
+        help="Regenerate ONLY console_talk_track.html (leaves console_talk_track.pdf untouched).",
     )
     parser.add_argument(
         "--redraw-screenshots",
         action="store_true",
-        help="Force redrawing annotated screenshots even when --html-only is set.",
+        help="Redraw all QA preview PNGs in artifacts/annotated_screenshots/.",
     )
     args = parser.parse_args()
 
     annotated_paths: dict[str, Path] = {}
+    redrawn = 0
     for slide in SLIDES:
         existing_png = ANNOTATED_DIR / slide.out_png
         if args.html_only and not args.redraw_screenshots and existing_png.exists():
@@ -1748,15 +2095,16 @@ def main() -> None:
         else:
             out_png = annotate_screenshot(slide)
             annotated_paths[slide.slide_id] = out_png
+            redrawn += 1
             print(f"  [ok] {out_png.name} ({out_png.stat().st_size / 1024:.1f} KB)")
 
-    if args.html_only and not args.redraw_screenshots:
-        print(f"Reused {len(annotated_paths)} verified annotated screenshots in {ANNOTATED_DIR}.")
+    if redrawn == 0:
+        print(f"Reused {len(annotated_paths)} QA preview screenshots in {ANNOTATED_DIR}.")
 
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("Building concise self-contained HTML talk-track deck...")
-    html_content = build_html(annotated_paths)
+    print("Building side-column interactive HTML talk-track deck...")
+    html_content = build_html()
     HTML_OUT.write_text(html_content, encoding="utf-8")
     _ensure_symlink(HTML_SYMLINK, HTML_OUT)
     print(f"  [ok] {HTML_OUT} ({HTML_OUT.stat().st_size / (1024 * 1024):.2f} MB)")
@@ -1765,7 +2113,7 @@ def main() -> None:
         print("Skipping PDF generation (--html-only); existing PDF left untouched.")
         return
 
-    print("Building landscape executive PDF talk-track deck...")
+    print("Building landscape PDF talk-track deck...")
     build_pdf(annotated_paths, PDF_OUT)
     _ensure_symlink(PDF_SYMLINK, PDF_OUT)
     print(f"  [ok] {PDF_OUT} ({PDF_OUT.stat().st_size / (1024 * 1024):.2f} MB)")
