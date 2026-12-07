@@ -125,11 +125,18 @@ def main() -> None:
         app_name=AGENT_NAME,
     )
 
+    logs_bucket_name = bucket.removeprefix("gs://").split("/")[0]
+    otel_upload_base_path = f"{bucket.rstrip('/')}/otel-events"
+
     env_vars: dict[str, str] = {
         "GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY": "true",
         "OTEL_SEMCONV_STABILITY_OPT_IN": "gen_ai_latest_experimental",
         "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "EVENT_ONLY",
         "ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS": "false",
+        "LOGS_BUCKET_NAME": logs_bucket_name,
+        "OTEL_INSTRUMENTATION_GENAI_COMPLETION_HOOK": "upload",
+        "OTEL_INSTRUMENTATION_GENAI_UPLOAD_FORMAT": "jsonl",
+        "OTEL_INSTRUMENTATION_GENAI_UPLOAD_BASE_PATH": otel_upload_base_path,
         "MODEL_NAME": model_name,
         "MODEL_LOCATION": model_location,
         "AGENT_PROMPT_VARIANT": prompt_variant,
@@ -147,6 +154,7 @@ def main() -> None:
         "requirements": [
             "google-adk>=2.13.0",
             "google-cloud-agentplatform[agent-engines,adk]>=2.2.0",
+            "gcsfs>=2026.10.0",
         ],
         "extra_packages": ["app"],
         "env_vars": env_vars,

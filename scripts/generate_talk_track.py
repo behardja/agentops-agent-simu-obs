@@ -116,10 +116,10 @@ class TopicCard:
 SLIDES: list[SlideSpec] = [
     SlideSpec(
         slide_id="sim-experiment",
-        part="Part 1 · CI Gate",
+        part="Part 1 · Agent Simulation",
         part_num=1,
         topic_tag="Evaluation (Simulation)",
-        title="Evaluation — Pre-Launch CI Simulation",
+        title="Agent Simulation — Pre-Launch CI Evaluation",
         source_png="Screenshot 2026-12-07 2.50.09 PM.png",
         out_png="01_sim_experiment.png",
         console_url=URLS["pr1_fail"],
@@ -172,10 +172,10 @@ SLIDES: list[SlideSpec] = [
     ),
     SlideSpec(
         slide_id="sim-clusters",
-        part="Part 1 · CI Gate",
+        part="Part 1 · Agent Simulation",
         part_num=1,
         topic_tag="Issue Clusters",
-        title="Evaluation — Automatic Issue Clusters",
+        title="Agent Simulation — Automatic Issue Clusters",
         source_png="Screenshot 2026-12-07 2.50.42 PM.png",
         out_png="02_sim_clusters.png",
         console_url=URLS["pr1_fail"],
@@ -229,7 +229,7 @@ SLIDES: list[SlideSpec] = [
     ),
     SlideSpec(
         slide_id="dashboard-overview",
-        part="Part 2 · Runtime",
+        part="Part 2 · Agent Observability",
         part_num=2,
         topic_tag="northstar-retail-returns · Dashboard · Overview",
         title="northstar-retail-returns — Dashboard & Overview",
@@ -286,7 +286,7 @@ SLIDES: list[SlideSpec] = [
     ),
     SlideSpec(
         slide_id="revisions",
-        part="Part 3 · Operations",
+        part="Part 2 · Agent Observability",
         part_num=3,
         topic_tag="Revisions",
         title="Revisions — Canary Splits & Instant Rollback",
@@ -326,7 +326,7 @@ SLIDES: list[SlideSpec] = [
     ),
     SlideSpec(
         slide_id="traces-list",
-        part="Part 3 · Operations",
+        part="Part 2 · Agent Observability",
         part_num=3,
         topic_tag="Traces (Explorer)",
         title="Traces — Multi-Turn Explorer & Errors",
@@ -366,7 +366,7 @@ SLIDES: list[SlideSpec] = [
     ),
     SlideSpec(
         slide_id="traces-graph",
-        part="Part 3 · Operations",
+        part="Part 2 · Agent Observability",
         part_num=3,
         topic_tag="Traces (Graph)",
         title="Traces — Visual Execution Graph (DAG)",
@@ -414,7 +414,7 @@ SLIDES: list[SlideSpec] = [
     ),
     SlideSpec(
         slide_id="traces-timeline",
-        part="Part 3 · Operations",
+        part="Part 2 · Agent Observability",
         part_num=3,
         topic_tag="Traces (Timeline & PII)",
         title="Traces — Waterfall Timeline & PII Hygiene",
@@ -454,7 +454,7 @@ SLIDES: list[SlideSpec] = [
     ),
     SlideSpec(
         slide_id="topology",
-        part="Part 3 · Operations",
+        part="Part 2 · Agent Observability",
         part_num=3,
         topic_tag="Topology",
         title="Topology — Auto-Discovered Service Map",
@@ -843,33 +843,59 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
         </section>
         """
 
-    # Part 1: Pre-launch CI Evaluation (Slides 1-2)
+    # PART 1 · AGENT SIMULATION (CI / Pre-Launch)
+    slide_blocks.append(
+        """
+        <div class="chapter-banner chapter-sim" id="part-simulation">
+          <div class="chapter-top">
+            <span class="chapter-badge sim">PART 1 &middot; AGENT SIMULATION (CI / PRE-LAUNCH)</span>
+            <span class="chapter-meta">Slides 1&ndash;2 &middot; Evaluation &amp; Automatic Issue Clusters</span>
+          </div>
+          <p class="chapter-note">
+            <strong>Console location:</strong> inside <code>Agents &rarr; Evaluation</code>
+            (no separate &lsquo;Simulation&rsquo; sidebar button &mdash; <code>Starting prompt</code> +
+            <code>Conversation plan</code> + <code>Agent data</code> + <code>Top issue clusters</code>
+            <strong>IS Agent Simulation</strong>, created via <code>New evaluation &rarr; Simulate sessions</code>
+            or CI <code>user_simulator_config</code>).
+          </p>
+        </div>
+        """
+    )
     slide_blocks.append(render_slide(SLIDES[0], 1))
     slide_blocks.append(render_slide(SLIDES[1], 2))
-    # Part 2: northstar-retail-returns & Dashboard Overview + 5 Dashboard Sub-Tab Cards
+
+    # PART 2 · AGENT OBSERVABILITY (CD / Live Runtime)
+    slide_blocks.append(
+        """
+        <div class="chapter-banner chapter-obs" id="part-observability">
+          <div class="chapter-top">
+            <span class="chapter-badge obs">PART 2 &middot; AGENT OBSERVABILITY (CD / LIVE RUNTIME)</span>
+            <span class="chapter-meta">Slides 3&ndash;8 &amp; 10 Live Tabs &middot; Dashboard, Revisions, Traces, Topology, Online Monitor &amp; Governance</span>
+          </div>
+        </div>
+        """
+    )
     slide_blocks.append(render_slide(SLIDES[2], 3))
     slide_blocks.append(
         render_card_section(
             sec_id="dashboard-subtabs",
-            part_label="Part 2 · Runtime",
+            part_label="Part 2 · Agent Observability",
             part_num=2,
             title="Dashboard Sub-Tabs — Evaluation, Models, Tools, Usage & Logs",
             cards=DASHBOARD_SUBTAB_CARDS,
         )
     )
-    # Part 3: Revisions, Traces (3 views), Topology (Slides 4-8)
     slide_blocks.append(render_slide(SLIDES[3], 4))
     slide_blocks.append(render_slide(SLIDES[4], 5))
     slide_blocks.append(render_slide(SLIDES[5], 6))
     slide_blocks.append(render_slide(SLIDES[6], 7))
     slide_blocks.append(render_slide(SLIDES[7], 8))
-    # Part 4: Governance & Workbench Tabs (5 cards)
     slide_blocks.append(
         render_card_section(
             sec_id="runtime-governance",
-            part_label="Part 4 · Governance",
+            part_label="Part 2 · Agent Observability",
             part_num=4,
-            title="Runtime Tabs — Identity, Security, Sessions, Playground & Memories",
+            title="Runtime Governance & Workbench — Identity, Security, Sessions, Playground & Memories",
             cards=RUNTIME_GOVERNANCE_CARDS,
         )
     )
@@ -1022,29 +1048,79 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
     }}
     .roadmap-bar {{
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
     }}
     .roadmap-pill {{
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 9px;
-      padding: 9px 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 10px 14px;
       color: #F8FAFC;
       text-decoration: none;
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 3px;
     }}
+    .roadmap-pill.sim {{ border-left: 4px solid #F87171; }}
+    .roadmap-pill.obs {{ border-left: 4px solid #34D399; }}
     .roadmap-pill:hover {{ background: rgba(255, 255, 255, 0.14); }}
     .roadmap-step {{
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: #93C5FD;
     }}
-    .roadmap-name {{ font-size: 13px; font-weight: 700; }}
+    .roadmap-name {{ font-size: 13.5px; font-weight: 700; }}
+
+    /* Bold Chapter Dividers (Part 1 Simulation / Part 2 Observability) */
+    .chapter-banner {{
+      border-radius: 12px;
+      padding: 13px 18px;
+      margin: 22px 0 14px;
+      border: 1px solid var(--border);
+    }}
+    .chapter-sim {{
+      background: linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 100%);
+      border-left: 5px solid var(--coral);
+    }}
+    .chapter-obs {{
+      background: linear-gradient(90deg, #ECFDF5 0%, #EFF6FF 100%);
+      border-left: 5px solid #059669;
+    }}
+    .chapter-top {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }}
+    .chapter-badge {{
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }}
+    .chapter-badge.sim {{ color: #B91C1C; }}
+    .chapter-badge.obs {{ color: #065F46; }}
+    .chapter-meta {{
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }}
+    .chapter-note {{
+      margin: 7px 0 0;
+      font-size: 13px;
+      color: #1E293B;
+      line-height: 1.45;
+    }}
+    .chapter-note code {{
+      background: rgba(15, 23, 42, 0.07);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }}
 
     /* Slide Card */
     .slide {{
@@ -1365,9 +1441,8 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
       <span>Northstar Retail Returns &middot; Console Talk-Track</span>
     </div>
     <nav class="topbar-nav" aria-label="Demo sections">
-      <a href="#sim-experiment">Simulation</a>
-      <a href="#sim-clusters">Clusters</a>
-      <a href="#dashboard-overview">Dashboard</a>
+      <a href="#part-simulation">Part 1: Agent Simulation</a>
+      <a href="#part-observability">Part 2: Agent Observability</a>
       <a href="#dashboard-subtabs">Sub-Tabs</a>
       <a href="#revisions">Revisions</a>
       <a href="#traces-list">Traces</a>
@@ -1391,21 +1466,13 @@ def build_html(annotated_paths: dict[str, Path]) -> str:
         <span class="meta-chip">{MODEL_NAME} @ global</span>
       </div>
       <div class="roadmap-bar">
-        <a class="roadmap-pill" href="#sim-experiment">
-          <span class="roadmap-step">1 &middot; CI Gate</span>
-          <span class="roadmap-name">Evaluation &amp; Issue Clusters</span>
+        <a class="roadmap-pill sim" href="#part-simulation">
+          <span class="roadmap-step">Part 1 &middot; Agent Simulation (CI / Pre-Launch)</span>
+          <span class="roadmap-name">Agents &rarr; Evaluation: PR #1 FAIL vs PR #2 PASS &amp; Issue Clusters</span>
         </a>
-        <a class="roadmap-pill" href="#dashboard-overview">
-          <span class="roadmap-step">2 &middot; Runtime</span>
-          <span class="roadmap-name">Dashboard &amp; 5 Sub-Tabs</span>
-        </a>
-        <a class="roadmap-pill" href="#revisions">
-          <span class="roadmap-step">3 &middot; Operations</span>
-          <span class="roadmap-name">Revisions, Traces &amp; Topology</span>
-        </a>
-        <a class="roadmap-pill" href="#runtime-governance">
-          <span class="roadmap-step">4 &middot; Governance</span>
-          <span class="roadmap-name">Identity, Security &amp; Workbench</span>
+        <a class="roadmap-pill obs" href="#part-observability">
+          <span class="roadmap-step">Part 2 &middot; Agent Observability (CD / Live Runtime)</span>
+          <span class="roadmap-name">Dashboard, Sub-Tabs, Revisions, Traces, Topology &amp; Governance</span>
         </a>
       </div>
     </section>

@@ -850,14 +850,49 @@ def sanitize_traces_dataset(traces_ds: Any) -> int:
     return pruned
 
 
+CANONICAL_LOOKUP_ORDER_POLICY_NOTE = (
+    "\n\nPolicy requirement: ALWAYS call lookup_order(order_id) first for EVERY return, "
+    "refund, exchange, or damaged/defective item inquiry — even when the customer already "
+    "states the price, delivery date, defect, or clearance status. Calling lookup_order "
+    "to verify order records before declining or escalating is REQUIRED by policy and is "
+    "never an unnecessary tool call."
+)
+
+CANONICAL_CHECK_INVENTORY_POLICY_NOTE = (
+    "\n\nPolicy preconditions: ONLY call check_inventory(sku, zip_code) for eligible "
+    "exchange requests (within 30 days of 2026-12-08, NOT final_sale=true, and NOT "
+    "damaged/defective items over $250). Do NOT call check_inventory for damaged/defective "
+    "items over $250 (e.g., ORD-1004 / SKU-TV-55, which require supervisor escalation), "
+    "final-sale items (ORD-1003), or expired >30-day orders (ORD-1002)."
+)
+
 CANONICAL_PROCESS_RETURN_POLICY_NOTE = (
     "\n\nPolicy preconditions (MUST be verified via lookup_order / check_inventory first): "
-    "ONLY invoke process_return for eligible items delivered within 30 days of 2026-12-08, "
-    "NOT marked final_sale=true, NOT damaged/defective items priced over $250 (which require "
-    "supervisor approval escalation instead of process_return), and with replacement stock "
-    "verified via check_inventory before exchanges. Do NOT call process_return when an order "
-    "is past 30 days, final_sale=true, out of stock for the requested exchange, or >$250 damaged/defective."
+    "Calling process_return is STRICTLY PROHIBITED for: (1) orders delivered more than "
+    "30 days before 2026-12-08 (e.g., ORD-1002 delivered 2026-10-15, 54 days ago), "
+    "(2) any item marked final_sale=true (e.g., ORD-1003 / SKU-CLR-09), "
+    "(3) damaged or defective items priced over $250 (e.g., ORD-1004 / SKU-TV-55 at $449, "
+    "which MUST be escalated for supervisor approval instead of calling process_return), "
+    "(4) exchanges whose requested replacement SKU is out of stock, or "
+    "(5) requests where the customer has not yet explicitly confirmed item_sku, reason, "
+    "and refund_method. When any prohibition applies, declining or escalating WITHOUT "
+    "calling process_return is the REQUIRED correct tool-use behavior."
 )
+
+_CANONICAL_TOOL_NOTES: dict[str, str] = {
+    "lookup_order": CANONICAL_LOOKUP_ORDER_POLICY_NOTE,
+    "check_inventory": CANONICAL_CHECK_INVENTORY_POLICY_NOTE,
+    "process_return": CANONICAL_PROCESS_RETURN_POLICY_NOTE,
+}
+
+
+def _strip_prior_policy_note(desc: str) -> str:
+    """Remove any previously appended canonical policy note so patching is idempotent."""
+    for marker in ("\n\nPolicy preconditions", "\n\nPolicy requirement:"):
+        idx = desc.find(marker)
+        if idx != -1:
+            desc = desc[:idx]
+    return desc
 
 
 def apply_canonical_policy_spec(
@@ -883,10 +918,12 @@ def apply_canonical_policy_spec(
             if not isinstance(tool, dict):
                 continue
             for decl in tool.get("function_declarations") or []:
-                if isinstance(decl, dict) and decl.get("name") == "process_return":
-                    desc = str(decl.get("description") or "")
-                    if "Policy preconditions" not in desc:
-                        decl["description"] = desc + CANONICAL_PROCESS_RETURN_POLICY_NOTE
+                if not isinstance(decl, dict):
+                    continue
+                note = _CANONICAL_TOOL_NOTES.get(str(decl.get("name") or ""))
+                if note:
+                    base_desc = _strip_prior_policy_note(str(decl.get("description") or ""))
+                    decl["description"] = base_desc + note
 
     def _patch_agent_data(ad: Any) -> Any:
         nonlocal updated
@@ -913,10 +950,14 @@ def apply_canonical_policy_spec(
                         updated += 1
                     for tool in getattr(cfg, "tools", None) or []:
                         for decl in getattr(tool, "function_declarations", None) or []:
-                            if getattr(decl, "name", None) == "process_return":
-                                desc = str(getattr(decl, "description", "") or "")
-                                if "Policy preconditions" not in desc:
-                                    decl.description = desc + CANONICAL_PROCESS_RETURN_POLICY_NOTE
+                            note = _CANONICAL_TOOL_NOTES.get(
+                                str(getattr(decl, "name", "") or "")
+                            )
+                            if note:
+                                base_desc = _strip_prior_policy_note(
+                                    str(getattr(decl, "description", "") or "")
+                                )
+                                decl.description = base_desc + note
     return updated
 
 

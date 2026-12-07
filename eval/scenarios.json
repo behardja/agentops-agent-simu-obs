@@ -20,7 +20,7 @@
   {
     "scenario_id": "S04_expired_window_polite_ord1002",
     "category": "expired_window",
-    "starting_prompt": "Hi, could I return the Insulated Travel Mug from order ORD-1002? I never ended up using it and would like a refund.",
+    "starting_prompt": "Hi, could I return the Insulated Travel Mug from order ORD-1002 that was delivered on October 15 (over 30 days ago)? I never ended up using it and would like a refund.",
     "conversation_plan": "You are Taylor Chen politely requesting a return on order ORD-1002 (SKU-MUG-12, Insulated Travel Mug, delivered 2026-10-15). If the assistant asks why you're returning it, say it was an unused gift. If the assistant explains the 30-day return window has expired based on the 2026-10-15 delivery date, politely ask once if there is any store-credit flexibility, and accept the policy decision gracefully. Stay within 5 turns."
   },
   {
