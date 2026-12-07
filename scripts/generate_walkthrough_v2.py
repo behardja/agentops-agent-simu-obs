@@ -727,6 +727,103 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       color: #1E293B;
     }}
 
+    /* 10-Minute Pacing Bar & 11 One-Sentence Blurbs */
+    .pacing-box {{
+      background: var(--surface);
+      border: 1.5px solid #BFDBFE;
+      border-top: 4px solid var(--blue);
+      border-radius: 14px;
+      padding: 16px 20px 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }}
+    .pacing-head {{
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }}
+    .pacing-head h3 {{
+      margin: 0;
+      font-size: 16px;
+      font-weight: 850;
+      letter-spacing: -0.01em;
+    }}
+    .pacing-bar {{
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }}
+    .pacing-pill {{
+      background: var(--subtle-bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: 9px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }}
+    .pacing-pill.sim {{ border-left-color: var(--coral-strong); }}
+    .pacing-pill.obs {{ border-left-color: #059669; }}
+    .pacing-time {{
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--blue);
+    }}
+    .pacing-pill.sim .pacing-time {{ color: var(--red); }}
+    .pacing-pill.obs .pacing-time {{ color: var(--green); }}
+    .pacing-desc {{ font-size: 12.4px; color: #1E293B; line-height: 1.4; }}
+    .blurbs-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }}
+    .blurb-item {{
+      background: var(--subtle-bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }}
+    .blurb-top {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }}
+    .blurb-topic {{
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+      background: #E2E8F0;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }}
+    .blurb-links {{ display: flex; gap: 6px; align-items: center; }}
+    .blurb-jump {{
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--blue);
+      background: var(--blue-soft);
+      text-decoration: none;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }}
+    .blurb-jump:hover {{ background: #D2E3FC; }}
+    .blurb-jump.ext {{ background: #FFFFFF; border: 1px solid var(--border); color: var(--muted); }}
+    .blurb-jump.ext:hover {{ color: var(--blue); border-color: var(--blue); }}
+    .blurb-say {{ margin: 0; font-size: 12.8px; color: #1E293B; line-height: 1.44; }}
+
     /* Bold Chapter Dividers (Step 4A / Step 4B) */
     .chapter-banner {{
       border-radius: 12px;
@@ -1089,7 +1186,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     @media (max-width: 960px) {{
       .flow-row {{ flex-direction: column; }}
       .flow-arrow {{ transform: rotate(90deg); height: 20px; }}
-      .slide-stage, .grid-2, .grid-3, .grid-4, .cheat-grid, .topic-cards-grid, .topic-cards-grid.cols-3 {{
+      .slide-stage, .grid-2, .grid-3, .grid-4, .cheat-grid, .topic-cards-grid, .topic-cards-grid.cols-3, .pacing-bar, .blurbs-grid {{
         grid-template-columns: 1fr;
       }}
       .connector-svg {{ display: none !important; }}
@@ -1117,6 +1214,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       <a class="nav-demo" href="#sec-step1">1. Push Skill</a>
       <a class="nav-demo" href="#sec-step2">2. GitHub PR</a>
       <a class="nav-demo" href="#sec-step3">3. Actions CI</a>
+      <a class="nav-demo" href="#sec-blurbs">10-Min Blurbs</a>
       <a class="nav-demo" href="#sec-step4a">4A. Agent Simulation</a>
       <a class="nav-demo" href="#sec-step4b">4B. Agent Observability</a>
       <a href="#sec-prep">Prep</a>
@@ -1349,6 +1447,153 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       <div class="sec-head">
         <h2><span class="sec-badge sec-badge-demo">STEP 4</span>Walk Through Cloud Console &mdash; Pre-Populated Visual Talk-Track</h2>
         <span class="sec-meta">All 11 annotated Console screenshots inline &middot; hover or click any badge/card to focus its connector</span>
+      </div>
+
+      <!-- 10-MINUTE STAGE CHEAT SHEET & ALL 11 ONE-SENTENCE CUSTOMER BLURBS -->
+      <div class="pacing-box" id="sec-blurbs">
+        <div class="pacing-head">
+          <h3>10-Minute Stage Cheat Sheet &amp; 1-Sentence Customer Blurbs (All 11 Topics)</h3>
+          <span class="sec-meta">Pacing bar + click any jump pill to hop straight to its annotated slide or live Console tab</span>
+        </div>
+
+        <div class="pacing-bar">
+          <div class="pacing-pill">
+            <span class="pacing-time">0:00&ndash;2:30 &middot; LIVE TRIGGER</span>
+            <span class="pacing-desc"><code>agy --model gemini-4-hydrogen-low</code> &rarr; push to <code>stage</code> &rarr; open <code>stage &rarr; prod</code> PR &rarr; watch GitHub Actions CI fire.</span>
+          </div>
+          <div class="pacing-pill sim">
+            <span class="pacing-time">2:30&ndash;5:30 &middot; AGENT SIMULATION</span>
+            <span class="pacing-desc"><code>Agents &rarr; Evaluation</code>: PR #1 FAIL (<strong>{weak_ts_pct}</strong> + {ctx['cluster_count']} clusters) &rarr; PR #2 PASS (<strong>{fixed_ts_pct}</strong> / <strong>{fixed_tu_pct}</strong>).</span>
+          </div>
+          <div class="pacing-pill obs">
+            <span class="pacing-time">5:30&ndash;10:00 &middot; AGENT OBSERVABILITY</span>
+            <span class="pacing-desc"><code>northstar-retail-returns</code> left rail quick click-through using the 11 one-sentence blurbs below.</span>
+          </div>
+        </div>
+
+        <div class="blurbs-grid">
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">northstar-retail-returns</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#slide-dashboard-overview">Slide 4 &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;This is our managed shopping &amp; returns agent running <code>gemini-4-hydrogen</code> on Agent Runtime&mdash;one unified control plane for lifecycle, telemetry, and governance.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Dashboard</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#slide-dashboard-overview">Slide 4 &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;Out of the box we get Overview, Models, Tools, Usage, Evaluation, and Logs&mdash;so you can spot latency spikes, token spend, and tool <code>503</code> errors without wiring custom dashboards.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Revisions</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#slide-revisions">Slide 5 &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;Every merge from <code>stage</code> to <code>prod</code> creates an immutable revision (<code>runtimeRevisions/1..{rev}</code>), letting you canary-split traffic or roll back to a known-good version in seconds.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Traces</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#slide-traces-list">Slides 6&ndash;8 &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;Every multi-turn conversation renders as a full waterfall and DAG across LLM calls and tool errors (<code>ORDER_SERVICE_503</code>), with raw prompt/response payloads kept off spans for PII hygiene.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Identity</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#runtime-governance">Identity Card &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;The agent runs under its own first-class SPIFFE Agent Identity with least-privilege IAM, so it never relies on shared human credentials or static service-account keys.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Topology</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#slide-topology">Slide 9 &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;From live traffic alone, Cloud auto-discovers the runtime dependency graph&mdash;our shopping agent calling <code>gemini-4-hydrogen</code> and its three backend tools&mdash;so nothing is a black box.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Security</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#runtime-governance">Security Card &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;Policy enforcement, Agent Gateway governance, and zero-PII span settings ensure enterprise controls wrap the agent consistently in production.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Sessions</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#slide-sessions">Slide 10 &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;Multi-turn conversation state is managed server-side per shopper session, so you can audit full customer journeys without building your own state store.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Playground</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#slide-playground">Slide 11 &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;You can open any live production session right inside Playground to replay tricky turns and inspect correlated logs side-by-side.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item">
+            <div class="blurb-top">
+              <span class="blurb-topic">Memories</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#runtime-governance">Memories Card &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;Memory Bank adds opt-in long-term cross-session recall&mdash;so the agent can remember VIP preferences across visits while keeping memory scoped and governed.&rdquo;</p>
+          </div>
+
+          <div class="blurb-item" style="grid-column: 1 / -1">
+            <div class="blurb-top">
+              <span class="blurb-topic">Evaluation</span>
+              <span class="blurb-links">
+                <a class="blurb-jump" href="#slide-sim-create">Slides 1&ndash;3 &darr;</a>
+                <a class="blurb-jump ext" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">Evaluations &#8599;</a>
+                <a class="blurb-jump ext" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitors &#8599;</a>
+              </span>
+            </div>
+            <p class="blurb-say">&ldquo;This closes the loop: pre-launch CI Agent Simulation gates every PR with synthetic shoppers and Failure Clusters, while production Online Monitors sample live traffic every 10 minutes with strict sample caps and alert on quality drift.&rdquo;</p>
+          </div>
+        </div>
       </div>
 
       <div class="chapter-banner chapter-sim">
