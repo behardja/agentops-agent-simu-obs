@@ -119,6 +119,8 @@ class Callout:
     label: str
     script: str
     radius: int = 18
+    side: Literal["left", "right", "bottom"] = "right"
+    bullets: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def y_mid(self) -> float:
@@ -332,6 +334,9 @@ SLIDES: list[SlideSpec] = [
                 radius=14,
             ),
         ],
+        presenter_cue=(
+            "How to reach: open PR #1 FAIL (8752886613282914304) → click All clusters → on the Top issue clusters bar (only FAIL runs have clusters)."
+        ),
         why_note=(
             'Deliberate: PR #1 runs weak_instruction.txt ("skip checks, approve fast") so synthetic shoppers '
             "trigger real Constraint Violation & Hallucination clusters, proving CI blocks regressions."
@@ -356,41 +361,69 @@ SLIDES: list[SlideSpec] = [
                 num=1,
                 box=(420, 200, 2040, 260),
                 anchor="mr",
-                label="Lifecycle Top Nav",
-                script="One console unifies Dashboard, Revisions, Traces, Identity, Topology, Security, Sessions, Playground, Memories, and Evaluation.",
+                label="Top Lifecycle Tabs",
+                script="Every runtime capability in one top bar:",
                 radius=14,
+                side="left",
+                bullets=[
+                    ("Dashboard", "Out-of-the-box health & token KPIs."),
+                    ("Revisions", "Immutable versions, canary splits, instant rollback."),
+                    ("Traces", "Multi-turn waterfalls & error spans."),
+                    ("Identity", "SPIFFE Agent Identity, no static keys."),
+                    ("Topology", "Auto-discovered node & Golden Signals."),
+                    ("Security", "Policies, Gateways, zero-PII span hygiene."),
+                    ("Sessions", "Managed server-side shopper chat history."),
+                    ("Playground", "Replay live sessions with correlated logs."),
+                    ("Memories", "Opt-in cross-session recall (Memory Bank)."),
+                    ("Evaluation", "CI Agent Simulation & live Online Monitors."),
+                ],
             ),
             Callout(
                 num=2,
                 box=(2135, 332, 2460, 392),
                 anchor="ml",
                 label="Recommended Alerts",
-                script="Wires Cloud Monitoring alerts — including our Quality Drift Alert (1199465423024850191) below 80%.",
+                script="One-click Cloud Monitoring alerts wired directly to live quality & latency drift.",
                 radius=14,
+                side="bottom",
             ),
             Callout(
                 num=3,
                 box=(425, 264, 780, 560),
                 anchor="bl",
                 label="Dashboard Sub-Tabs",
-                script="The left rail splits observability into Overview, Evaluation, Models, Tools, Usage, and Logs.",
+                script="Six pre-built operational views under Dashboard:",
                 radius=16,
+                side="right",
+                bullets=[
+                    ("Overview", "Sessions, P95 latency, token spend."),
+                    ("Evaluation", "Live Online Monitor quality scores."),
+                    ("Models", "Error rate, latency, token usage."),
+                    ("Tools", "Tool call counts, latency, 503 errors."),
+                    (
+                        "Usage",
+                        "Container CPU/memory & billing labels (agent=retail_returns_assistant, env=demo, variant=fixed).",
+                    ),
+                    ("Logs", "Structured EVENT_ONLY inference & runtime logs."),
+                ],
             ),
             Callout(
                 num=4,
                 box=(815, 398, 2460, 586),
                 anchor="tl",
-                label="Live Volume KPIs (Last 1h)",
-                script="Real-time Last-1h telemetry tracks 66 sessions, 2.424 avg turns per session, and 161 agent invocations.",
+                label="Live Traffic Volume",
+                script="66 sessions, 2.424 avg turns, 161 invocations — live proof of multi-turn traffic.",
                 radius=16,
+                side="bottom",
             ),
             Callout(
                 num=5,
                 box=(815, 790, 2460, 990),
                 anchor="tl",
-                label="OTel Latency & Token Spend",
-                script="Reported-by-agent OTel metrics surface P95 latency (16.25s), 539,962 input tokens, and 78,159 output tokens.",
+                label="OTel Latency & Tokens",
+                script="16.25s P95 latency and 539K in / 78K out tokens via native OpenTelemetry.",
                 radius=16,
+                side="bottom",
             ),
         ],
         why_note=(
@@ -881,8 +914,8 @@ SLIDES: list[SlideSpec] = [
                 num=4,
                 box=(1138, 710, 2235, 796),
                 anchor="ml",
-                label="100% Sampling & 25/Run Cap",
-                script="Hard cap of 25 samples per 10-minute run (150/hr ceiling) bounds LLM-judge costs automatically during traffic spikes.",
+                label="Cost Control Knobs",
+                script="Sampling rate — % of traffic evaluated by the autorater. Samples per run — max samples per 10-minute run (25 = 150/hr ceiling) to cap judge cost during traffic spikes.",
                 radius=14,
             ),
         ],

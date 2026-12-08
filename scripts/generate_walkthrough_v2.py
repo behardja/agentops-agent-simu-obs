@@ -78,9 +78,14 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
     )
 
     anchors_html: list[str] = []
-    cards_html: list[str] = []
+    left_cards_html: list[str] = []
+    right_cards_html: list[str] = []
+    bottom_cards_html: list[str] = []
+    uses_3col = any(getattr(c, "side", "right") != "right" for c in ordered)
+
     for display_idx, c in enumerate(ordered, start=1):
         anchor_key = f"{slide.slide_id}-{display_idx}"
+        side = getattr(c, "side", "right")
         x1, y1, x2, y2 = c.box
         left_pct = (x1 / orig_w) * 100.0
         top_pct = (y1 / orig_h) * 100.0
@@ -95,17 +100,74 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
             f'<span class="{badge_cls}">{display_idx}</span>'
             f"</button>"
         )
-        cards_html.append(
-            f"""
-            <div class="callout-card" data-card="{_esc(anchor_key)}" tabindex="0">
+
+        bullets = getattr(c, "bullets", None) or []
+        bullets_html = ""
+        if bullets:
+            items_li = "".join(
+                f"<li><strong>{_esc(k)}</strong> &mdash; {_esc(v)}</li>"
+                for k, v in bullets
+            )
+            bullets_html = f'<ul class="callout-bullets">{items_li}</ul>'
+
+        side_attr = f' data-side="{_esc(side)}"' if uses_3col else ""
+        card_markup = f"""
+            <div class="callout-card" data-card="{_esc(anchor_key)}"{side_attr} tabindex="0">
               <span class="callout-badge">{display_idx}</span>
               <div class="callout-body">
                 <span class="callout-label">{_esc(c.label)}</span>
                 <p class="callout-text">{_esc(c.script)}</p>
+                {bullets_html}
               </div>
             </div>
             """
-        )
+        if side == "left":
+            left_cards_html.append(card_markup)
+        elif side == "bottom":
+            bottom_cards_html.append(card_markup)
+        else:
+            right_cards_html.append(card_markup)
+
+    shot_markup = f"""
+            <div class="shot-wrap">
+              <img
+                src="{data_uri}"
+                alt="{_esc(slide.title)} Cloud Console view"
+                class="shot-img"
+                data-zoomable="true"
+              />
+              <div class="overlay-layer">
+                {''.join(anchors_html)}
+              </div>
+            </div>
+    """
+
+    if uses_3col:
+        stage_markup = f"""
+          <div class="slide-stage stage-3col" data-stage="{_esc(slide.slide_id)}">
+            <div class="side-callouts side-left">
+              {''.join(left_cards_html)}
+            </div>
+            {shot_markup}
+            <div class="side-callouts side-right">
+              {''.join(right_cards_html)}
+            </div>
+            <svg class="connector-svg" aria-hidden="true"></svg>
+            <div class="bottom-callouts">
+              {''.join(bottom_cards_html)}
+            </div>
+          </div>
+        """
+    else:
+        stage_markup = f"""
+          <div class="slide-stage" data-stage="{_esc(slide.slide_id)}">
+            {shot_markup}
+            <svg class="connector-svg" aria-hidden="true"></svg>
+            <div class="side-callouts">
+              {''.join(right_cards_html)}
+            </div>
+          </div>
+        """
 
     why_html = ""
     if slide.why_note:
@@ -155,23 +217,7 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
           </div>
           {why_html}
 
-          <div class="slide-stage" data-stage="{_esc(slide.slide_id)}">
-            <div class="shot-wrap">
-              <img
-                src="{data_uri}"
-                alt="{_esc(slide.title)} Cloud Console view"
-                class="shot-img"
-                data-zoomable="true"
-              />
-              <div class="overlay-layer">
-                {''.join(anchors_html)}
-              </div>
-            </div>
-            <svg class="connector-svg" aria-hidden="true"></svg>
-            <div class="side-callouts">
-              {''.join(cards_html)}
-            </div>
-          </div>
+          {stage_markup}
           {cue_html}
         </div>
       </details>
@@ -1625,6 +1671,56 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       gap: 38px;
       align-items: start;
     }}
+    .slide-stage.stage-3col {{
+      grid-template-columns: minmax(230px, 0.88fr) minmax(0, 1.95fr) minmax(230px, 0.88fr);
+      column-gap: 26px;
+      row-gap: 24px;
+      align-items: start;
+    }}
+    .stage-3col .bottom-callouts {{
+      grid-column: 1 / -1;
+      position: relative;
+      z-index: 4;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }}
+    .callout-card[data-side="left"] {{
+      border-left: 1px solid var(--border);
+      border-right: 3px solid rgba(234, 88, 12, 0.45);
+    }}
+    .callout-card[data-side="bottom"] {{
+      border-left: 1px solid var(--border);
+      border-top: 3px solid rgba(234, 88, 12, 0.45);
+    }}
+    .slide-stage.has-focus .callout-card[data-side="left"].is-active {{
+      border-left-color: #FDBA74;
+      border-right-color: var(--coral-strong);
+    }}
+    .slide-stage.has-focus .callout-card[data-side="bottom"].is-active {{
+      border-left-color: #FDBA74;
+      border-top-color: var(--coral-strong);
+    }}
+    .callout-bullets {{
+      list-style: none;
+      margin: 6px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }}
+    .callout-bullets li {{
+      font-size: 11.7px;
+      line-height: 1.35;
+      color: #334155;
+      padding-left: 7px;
+      border-left: 2px solid #CBD5E1;
+      word-break: break-word;
+    }}
+    .callout-bullets li strong {{
+      color: var(--ink);
+      font-weight: 800;
+    }}
     .shot-wrap {{
       position: relative;
       background: #0F172A;
@@ -1872,6 +1968,12 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       transition: opacity 0.18s;
     }}
     .toast.show {{ opacity: 1; }}
+
+    @media (max-width: 1100px) {{
+      .slide-stage.stage-3col {{ grid-template-columns: 1fr; }}
+      .stage-3col .bottom-callouts {{ grid-template-columns: 1fr; }}
+      .slide-stage.stage-3col .connector-svg {{ display: none !important; }}
+    }}
 
     @media (max-width: 960px) {{
       .flow-row {{ flex-direction: column; }}
@@ -2568,7 +2670,29 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
         document.body.removeChild(ta);
       }}
 
-      function buildBezierPath(x1, y1, x2, y2) {{
+      function buildBezierPath(x1, y1, x2, y2, side) {{
+        if (side === "left") {{
+          var dxL = Math.max(24, Math.abs(x1 - x2) * 0.5);
+          var cx1L = x1 - dxL * 0.7;
+          var cx2L = x2 + dxL * 0.6;
+          return (
+            "M " + x1.toFixed(1) + " " + y1.toFixed(1) +
+            " C " + cx1L.toFixed(1) + " " + y1.toFixed(1) +
+            ", " + cx2L.toFixed(1) + " " + y2.toFixed(1) +
+            ", " + x2.toFixed(1) + " " + y2.toFixed(1)
+          );
+        }}
+        if (side === "bottom") {{
+          var dyB = Math.max(24, Math.abs(y2 - y1) * 0.5);
+          var cy1B = y1 + dyB * 0.7;
+          var cy2B = y2 - dyB * 0.6;
+          return (
+            "M " + x1.toFixed(1) + " " + y1.toFixed(1) +
+            " C " + x1.toFixed(1) + " " + cy1B.toFixed(1) +
+            ", " + x2.toFixed(1) + " " + cy2B.toFixed(1) +
+            ", " + x2.toFixed(1) + " " + y2.toFixed(1)
+          );
+        }}
         var dx = Math.max(28, (x2 - x1) * 0.5);
         var cx1 = x1 + dx * 0.7;
         var cx2 = x2 - dx * 0.6;
@@ -2583,7 +2707,8 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       function drawStageConnectors(stage) {{
         var svg = stage.querySelector(".connector-svg");
         if (!svg) return;
-        if (window.innerWidth <= 960) {{
+        var is3Col = stage.classList && stage.classList.contains("stage-3col");
+        if (window.innerWidth <= (is3Col ? 1100 : 960)) {{
           svg.innerHTML = "";
           return;
         }}
@@ -2605,14 +2730,28 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
           var cRect = card.getBoundingClientRect();
           if (aRect.width === 0 || cRect.width === 0) continue;
 
-          var x1 = aRect.right - sRect.left;
-          var y1 = (aRect.top + aRect.bottom) / 2 - sRect.top;
-          var x2 = cRect.left - sRect.left;
-          var y2 = (cRect.top + cRect.bottom) / 2 - sRect.top;
+          var side = card.getAttribute("data-side") || "right";
+          var x1, y1, x2, y2;
+          if (side === "left") {{
+            x1 = aRect.left - sRect.left;
+            y1 = (aRect.top + aRect.bottom) / 2 - sRect.top;
+            x2 = cRect.right - sRect.left;
+            y2 = (cRect.top + cRect.bottom) / 2 - sRect.top;
+          }} else if (side === "bottom") {{
+            x1 = (aRect.left + aRect.right) / 2 - sRect.left;
+            y1 = aRect.bottom - sRect.top;
+            x2 = (cRect.left + cRect.right) / 2 - sRect.left;
+            y2 = cRect.top - sRect.top;
+          }} else {{
+            x1 = aRect.right - sRect.left;
+            y1 = (aRect.top + aRect.bottom) / 2 - sRect.top;
+            x2 = cRect.left - sRect.left;
+            y2 = (cRect.top + cRect.bottom) / 2 - sRect.top;
+          }}
 
           var isAct = activeKey && activeKey === key;
           var path = document.createElementNS(SVG_NS, "path");
-          path.setAttribute("d", buildBezierPath(x1, y1, x2, y2));
+          path.setAttribute("d", buildBezierPath(x1, y1, x2, y2, side));
           path.setAttribute("data-conn", key);
           path.setAttribute("class", isAct ? "conn-path is-active" : "conn-path");
           svg.appendChild(path);
