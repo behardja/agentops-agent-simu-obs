@@ -228,6 +228,7 @@ def run_path_a_fast_submit(
     bucket: str,
     engine_id: str | None,
     output_dir: Path,
+    eval_location: str = "us-central1",
     poll_interval: int = 15,
     poll_timeout: int = 900,
 ) -> dict[str, Any]:
@@ -235,7 +236,7 @@ def run_path_a_fast_submit(
     import agentplatform
     from agentplatform import types
 
-    eval_client = agentplatform.Client(project=project, location="global")
+    eval_client = agentplatform.Client(project=project, location=eval_location)
     labels = {"vertex-ai-evaluation-agent-engine-id": engine_id} if engine_id else None
     canonical_policy_path = REPO_ROOT / "app" / "prompts" / "fixed_instruction.txt"
 
@@ -254,7 +255,7 @@ def run_path_a_fast_submit(
         console_ds, inference_configs, candidate = (
             prepare_console_dataset_and_inference_configs(traces_ds)
         )
-        dest = f"{bucket}/prepop-sim/{variant}"
+        dest = f"{bucket}/prepop-sim/{eval_location}/{variant}"
 
         experiment = eval_client.evals.create_evaluation_experiment(
             display_name=label,
@@ -292,13 +293,14 @@ def run_path_a_fast_submit(
         console_bindings = (
             patch_console_ui_bindings(
                 run_name=run_name,
-                location="global",
+                location=eval_location,
                 engine_id=engine_id,
             )
             if run_name
             else {}
         )
-        console_url = build_console_url(project, "global", experiment_name, run_name)
+        console_url = build_console_url(project, eval_location, experiment_name, run_name)
+        print(f"[console:{variant}] Location:   {eval_location}")
         print(f"[console:{variant}] Experiment: {experiment_name}")
         print(f"[console:{variant}] Run:        {run_name}")
         print(f"[console:{variant}] URL:        {console_url}", flush=True)
@@ -306,6 +308,7 @@ def run_path_a_fast_submit(
         pending[variant] = {
             "variant": variant,
             "display_name": label,
+            "eval_location": eval_location,
             "experiment_name": experiment_name,
             "experiment_id": experiment_id,
             "run_name": run_name,
@@ -317,6 +320,7 @@ def run_path_a_fast_submit(
             "console_ui_bindings": console_bindings,
             "final_run": run,
             "state": "PENDING",
+            "states_seen": ["PENDING"],
         }
 
     deadline = time.monotonic() + poll_timeout
@@ -334,6 +338,8 @@ def run_path_a_fast_submit(
             state_str = getattr(state_obj, "value", None) or str(state_obj)
             info["final_run"] = final_run
             info["state"] = state_str
+            if not info["states_seen"] or info["states_seen"][-1] != state_str:
+                info["states_seen"].append(state_str)
             print(f"[console:{variant}] Poll {info['run_name']} -> state={state_str}", flush=True)
             if state_str not in terminal:
                 all_done = False
@@ -343,6 +349,7 @@ def run_path_a_fast_submit(
 
     results: dict[str, Any] = {
         "mode": "path_a_pre_simulated",
+        "eval_location": eval_location,
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "engine_id": engine_id,
         "runs": {},
@@ -371,7 +378,7 @@ def run_path_a_fast_submit(
                     eval_client,
                     snapshot_name=eval_set_snapshot,
                     candidate=info["candidate"],
-                    location="global",
+                    location=eval_location,
                 )
                 print(
                     f"[console:{variant}] Verified {len(eval_set_loss_clusters)} server-side Failure Clusters on snapshot {eval_set_snapshot}",
@@ -389,12 +396,14 @@ def run_path_a_fast_submit(
         if local_summary_path.is_file():
             local_summary = json.loads(local_summary_path.read_text(encoding="utf-8"))
             console_block = {
+                "eval_location": eval_location,
                 "experiment_name": info["experiment_name"],
                 "experiment_id": info["experiment_id"],
                 "run_name": info["run_name"],
                 "run_id": info["run_id"],
                 "display_name": info["display_name"],
                 "state": info["state"],
+                "states_seen": info["states_seen"],
                 "error": str(err_obj) if err_obj else None,
                 "candidate": info["candidate"],
                 "labels": info["labels"],
@@ -422,6 +431,7 @@ def run_path_a_fast_submit(
 
         results["runs"][variant] = {
             "variant": variant,
+            "eval_location": eval_location,
             "model": local_summary.get("model"),
             "model_location": local_summary.get("model_location"),
             "display_name": info["display_name"],
@@ -434,6 +444,7 @@ def run_path_a_fast_submit(
             "run_name": info["run_name"],
             "run_id": info["run_id"],
             "state": info["state"],
+            "states_seen": info["states_seen"],
             "error": str(err_obj) if err_obj else None,
             "labels": info["labels"],
             "dest": info["dest"],
@@ -500,9 +511,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Run Path B (backend server-side User Simulation against deployed Runtime).",
     )
     parser.add_argument(
+        "--location",
         "--eval-location",
-        default="global",
-        help="Eval client location for Path B server-side mode (default: global).",
+        dest="eval_location",
+        default="us-central1",
+        help="Eval client location for Cloud Console persistence (default: us-central1 so Top issue clusters renders in UI).",
     )
     return parser.parse_args(argv)
 
@@ -541,6 +554,7 @@ def main(argv: list[str] | None = None) -> int:
             bucket=bucket,
             engine_id=engine_id,
             output_dir=args.output_dir,
+            eval_location=args.eval_location,
             poll_timeout=args.poll_timeout,
         )
     else:

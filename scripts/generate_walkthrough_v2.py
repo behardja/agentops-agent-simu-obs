@@ -53,6 +53,7 @@ VISUAL_SHORT_LABELS: dict[str, str] = {
     "dashboard-models": "Dashboard → Models",
     "revisions": "Revisions",
     "traces-list": "Traces — Session View",
+    "traces-spans": "Traces — Span View",
     "traces-conversation": "Traces — Session Conversation & Policy",
     "traces-graph": "Traces — Multi-Tool Graph",
     "traces-timeline": "Traces — Error Waterfall Timeline",
@@ -173,7 +174,12 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
     if slide.why_note:
         is_healthy = slide.slide_id == "traces-graph"
         why_cls = "why-note healthy" if is_healthy else "why-note"
-        why_label = "WHY GREEN? (VS VISUAL J)" if is_healthy else "WHY RED / EMPTY?"
+        if is_healthy:
+            why_label = "WHY GREEN? (VS VISUAL K)"
+        elif slide.slide_id == "traces-spans":
+            why_label = "WHY ERROR / UNSET?"
+        else:
+            why_label = "WHY RED / EMPTY?"
         why_html = f"""
           <div class="{why_cls}">
             <span class="why-tag">{why_label}</span>
@@ -266,7 +272,7 @@ def _render_sim_io_diagram(ctx: dict[str, Any]) -> str:
             <span class="part-pill part-1">ARCHITECTURE &amp; DATA FLOW</span>
             <h3>Agent Simulation &mdash; Inputs Required &amp; Expected Outputs</h3>
           </div>
-          <span class="sec-meta">Vertex AI Agent Simulation (<code>location=&quot;global&quot;</code>) &middot; CI Pre-Launch Gate</span>
+          <span class="sec-meta">Vertex AI Agent Simulation (<code>location=&quot;us-central1&quot;</code> for Console Top Issue Clusters) &middot; CI Pre-Launch Gate</span>
         </div>
 
         <div class="sim-io-grid">
@@ -294,7 +300,7 @@ def _render_sim_io_diagram(ctx: dict[str, Any]) -> str:
                 <span class="sim-io-num inputs">3</span>
                 <div class="sim-io-item-body">
                   <strong>Metrics &amp; Gate Thresholds</strong>
-                  <span><code>MULTI_TURN_TASK_SUCCESS &gt;= 0.80</code>, <code>MULTI_TURN_TOOL_USE_QUALITY &gt;= 0.85</code>, <code>loss_analysis_configs</code>, <code>location=&quot;global&quot;</code>.</span>
+                  <span><code>MULTI_TURN_TASK_SUCCESS &gt;= 0.80</code>, <code>MULTI_TURN_TOOL_USE_QUALITY &gt;= 0.85</code>, <code>loss_analysis_configs</code>, <code>location=&quot;us-central1&quot;</code>.</span>
                 </div>
               </li>
               <li class="sim-io-item">
@@ -416,12 +422,13 @@ def _render_topic_cards(
 
 
 def build_v2_html(ctx: dict[str, Any]) -> str:
-    u = ctx["urls"]
+    u = dict(ctx["urls"])
+    proj = _esc(ctx["project_id"])
+    u["evals_list"] = f"https://console.cloud.google.com/agent-platform/agent-evaluation/locations/us-central1?project={ctx['project_id']}"
     model = _esc(ctx["model_name"])
     mloc = _esc(ctx["model_location"])
     rev = _esc(ctx["active_rev"])
     eng = _esc(ctx["engine_id"])
-    proj = _esc(ctx["project_id"])
     weak_ts_pct = f"{ctx['weak_ts'] * 100:.1f}%"
     weak_tu_pct = f"{ctx['weak_tu'] * 100:.1f}%"
     fixed_ts_pct = f"{ctx['fixed_ts'] * 100:.1f}%"
@@ -2369,7 +2376,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Traces</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-traces-list">Visuals G&ndash;J &darr;</a>
+                    <a class="blurb-jump" href="#slide-traces-list">Visuals G&ndash;K &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2391,7 +2398,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Topology</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-topology">Visual K &darr;</a>
+                    <a class="blurb-jump" href="#slide-topology">Visual L &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2413,7 +2420,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Sessions</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-sessions">Visual L &darr;</a>
+                    <a class="blurb-jump" href="#slide-sessions">Visual M &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2424,7 +2431,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Playground</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-playground">Visual M &darr;</a>
+                    <a class="blurb-jump" href="#slide-playground">Visual N &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2448,7 +2455,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                   <span class="blurb-links">
                     <a class="blurb-jump" href="#slide-sim-create">Visuals A&ndash;C &darr;</a>
                     <a class="blurb-jump" href="#sim-io-diagram">Inputs &amp; Outputs &darr;</a>
-                    <a class="blurb-jump" href="#slide-online-monitor">Visual N (Online Monitor) &darr;</a>
+                    <a class="blurb-jump" href="#slide-online-monitor">Visual O (Online Monitor) &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">Evaluations &#8599;</a>
                     <a class="blurb-jump ext" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitors &#8599;</a>
                   </span>
@@ -2502,7 +2509,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
               </div>
             </div>
             <div class="launch-card neutral">
-              <div><span class="tag tag-blue">ALL EVALUATIONS</span> <span class="tag tag-purple">global</span></div>
+              <div><span class="tag tag-blue">ALL EVALUATIONS</span> <span class="tag tag-purple">us-central1</span></div>
               <div class="score-line">Side-by-Side Runs</div>
               <div class="launch-desc">Persisted CI &amp; PR runs tagged with <code>ENGINE_ID={eng}</code> &mdash; zero 5-minute wait during the meeting.</div>
               <div class="launch-actions">
@@ -2598,12 +2605,12 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
               <div class="cheat-desc">CI ({_esc('47931923815')}) &amp; CD ({_esc('47931924162')})</div>
             </div>
             <div class="cheat-item">
-              <a href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">PR #1 FAIL (8752886613282914304) &#8599;</a>
+              <a href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">PR #1 FAIL ({_esc(ctx['weak_exp_id'])}) &#8599;</a>
               <div class="cheat-desc">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool &middot; {ctx['cluster_count']} clusters</div>
             </div>
             <div class="cheat-item">
-              <a href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">PR #2 PASS (6074370734904311808) &#8599;</a>
-              <div class="cheat-desc">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool &middot; 0 clusters</div>
+              <a href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">PR #2 PASS ({_esc(ctx['fixed_exp_id'])}) &#8599;</a>
+              <div class="cheat-desc">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool &middot; 0 Task clusters</div>
             </div>
             <div class="cheat-item">
               <a href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Runtime Dashboard ({eng}) &#8599;</a>

@@ -85,9 +85,9 @@ While CI runs in the background, walk customers directly through the live, pre-p
 
 | Console View | What It Proves | Direct Link |
 |---|---|---|
-| **All Evaluations (`global`)** | Experiment history & side-by-side CI gate runs | [Open Evaluations](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global?project=sandbox-401718) |
-| **PR #1 FAIL (`weak` policy)** | **`59.2%`** Task Success · **`81.2%`** Tool Use · **4 Failure Clusters** (CI Gate Blocked) | [Open Exp `8752886613282914304`](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/8752886613282914304?project=sandbox-401718) |
-| **PR #2 PASS (`fixed` policy)** | **`100.0%`** Task Success (**+40.8 pts**) · **`94.4%`** Tool Use · **0 Failure Clusters** (CI Gate Passed) | [Open Exp `6074370734904311808`](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/6074370734904311808?project=sandbox-401718) |
+| **All Evaluations (`us-central1`)** | Experiment history & side-by-side CI gate runs with live Console Top Issue Clusters | [Open Evaluations](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/us-central1?project=sandbox-401718) |
+| **PR #1 FAIL (`weak` policy)** | **`43.7%`** Task Success · **`87.0%`** Tool Use · **5 Top Issue Clusters** (CI Gate Blocked) | [Open Exp `344754069912420352`](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/us-central1/evaluation-experiments/344754069912420352?project=sandbox-401718) |
+| **PR #2 PASS (`fixed` policy)** | **`100.0%`** Task Success (**+56.3 pts**) · **`93.6%`** Tool Use · **0 Task Failure Clusters** (CI Gate Passed) | [Open Exp `7582038671096807424`](https://console.cloud.google.com/agent-platform/agent-evaluation/locations/us-central1/evaluation-experiments/7582038671096807424?project=sandbox-401718) |
 
 #### Production Agent Observability (Demo 2)
 
@@ -104,7 +104,7 @@ While CI runs in the background, walk customers directly through the live, pre-p
 
 ## Presenter Guides & Reference Docs
 
-- **[Unified Live Demo Walkthrough v2 (`docs/demo_walkthrough_v2.html`)](docs/demo_walkthrough_v2.html):** All-in-one offline master deck combining the 4-step GitHub CI/CD workflow with all 11 side-column annotated Console screenshots (41 interactive SVG Bezier connectors) and all 17 Console topics.
+- **[Unified Live Demo Walkthrough v2 (`docs/demo_walkthrough_v2.html`)](docs/demo_walkthrough_v2.html):** All-in-one offline master deck combining the 4-step GitHub CI/CD workflow with all 15 collapsible annotated Console visuals (Visuals A–O, 59 interactive SVG Bezier connectors) and all 17 Console topics.
 - **[Concise Cloud Console Talk-Track — HTML (`docs/console_talk_track.html`)](docs/console_talk_track.html):** Teleprompter-style annotated walkthrough of all 17 Cloud Console views with side-column SVG connectors and clickable links.
 - **[Cloud Console Talk-Track — 12-Page PDF (`docs/console_talk_track.pdf`)](docs/console_talk_track.pdf):** Printable landscape executive slide deck with annotated Console screenshots and clickable URLs.
 - **[Interactive Demo Walkthrough (`docs/demo_walkthrough_report.html`)](docs/demo_walkthrough_report.html):** Lightweight `<45 KB` offline HTML presenter quick-sheet with copyable CLI commands, prompt diffs, scores, and click script.

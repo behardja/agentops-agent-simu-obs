@@ -95,9 +95,9 @@ LIVE_REVISION = "runtimeRevisions/4"
 
 # Verified live Cloud Console URLs (sandbox-401718)
 URLS = {
-    "evals_list": f"https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global?project={PROJECT_ID}",
-    "pr1_fail": f"https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/8752886613282914304?project={PROJECT_ID}",
-    "pr2_pass": f"https://console.cloud.google.com/agent-platform/agent-evaluation/locations/global/evaluation-experiments/6074370734904311808?project={PROJECT_ID}",
+    "evals_list": f"https://console.cloud.google.com/agent-platform/agent-evaluation/locations/us-central1?project={PROJECT_ID}",
+    "pr1_fail": f"https://console.cloud.google.com/agent-platform/agent-evaluation/locations/us-central1/evaluation-experiments/344754069912420352?project={PROJECT_ID}",
+    "pr2_pass": f"https://console.cloud.google.com/agent-platform/agent-evaluation/locations/us-central1/evaluation-experiments/7582038671096807424?project={PROJECT_ID}",
     "dashboard": f"https://console.cloud.google.com/vertex-ai/agents/agent-engines/locations/us-central1/agent-engines/{ENGINE_ID}/dashboard?project={PROJECT_ID}",
     "runtime_overview": f"https://console.cloud.google.com/vertex-ai/agents/agent-engines/locations/us-central1/agent-engines/{ENGINE_ID}?project={PROJECT_ID}",
     "traces": f"https://console.cloud.google.com/traces/explorer;query=service.name%3D%22{ENGINE_ID}%22?project={PROJECT_ID}",
@@ -168,10 +168,10 @@ SLIDES: list[SlideSpec] = [
         source_png="Screenshot 2026-12-07 5.01.06 PM.png",
         out_png="00_sim_create.png",
         console_url=URLS["evals_list"],
-        console_label="All Evaluations (global)",
+        console_label="All Evaluations (us-central1)",
         extra_links=[
-            ("PR #1 FAIL (8752886613282914304)", URLS["pr1_fail"]),
-            ("PR #2 PASS (6074370734904311808)", URLS["pr2_pass"]),
+            ("PR #1 FAIL (344754069912420352)", URLS["pr1_fail"]),
+            ("PR #2 PASS (7582038671096807424)", URLS["pr2_pass"]),
         ],
         opening_script=(
             "Start inside Agents → Evaluation to launch LLM user simulation or evaluate real production sessions."
@@ -226,9 +226,9 @@ SLIDES: list[SlideSpec] = [
         source_png="Screenshot 2026-12-07 2.50.09 PM.png",
         out_png="01_sim_experiment.png",
         console_url=URLS["pr1_fail"],
-        console_label="PR #1 FAIL (8752886613282914304)",
+        console_label="PR #1 FAIL (344754069912420352)",
         extra_links=[
-            ("PR #2 PASS (6074370734904311808)", URLS["pr2_pass"]),
+            ("PR #2 PASS (7582038671096807424)", URLS["pr2_pass"]),
             ("All Evals", URLS["evals_list"]),
         ],
         opening_script=(
@@ -269,8 +269,8 @@ SLIDES: list[SlideSpec] = [
             ),
         ],
         presenter_cue=(
-            "12-scenario live runs: PR #1 FAIL (8752886613282914304 · 59.2% Task / 81.2% Tool · 4 clusters) "
-            "→ PR #2 PASS (6074370734904311808 · 100.0% Task / 94.4% Tool · 0 clusters)."
+            "12-scenario live us-central1 runs: PR #1 FAIL (344754069912420352 · 43.7% Task / 87.0% Tool · 5 Top Issue Clusters) "
+            "→ PR #2 PASS (7582038671096807424 · 100.0% Task / 93.6% Tool · 0 Task clusters)."
         ),
         why_note=(
             "CI Experiment History: Every GitHub Actions run — PR #1 FAIL, PR #2 PASS, and stage CI — lands right here. "
@@ -287,7 +287,7 @@ SLIDES: list[SlideSpec] = [
         source_png="Screenshot 2026-12-07 2.50.42 PM.png",
         out_png="02_sim_clusters.png",
         console_url=URLS["pr1_fail"],
-        console_label="PR #1 Clusters (8752886613282914304)",
+        console_label="PR #1 Clusters (344754069912420352)",
         extra_links=[("PR #2 PASS (0 Clusters)", URLS["pr2_pass"])],
         opening_script=(
             "Automatic Loss Analysis classifies every failed simulation into an enterprise taxonomy with instant trace links."
@@ -335,7 +335,7 @@ SLIDES: list[SlideSpec] = [
             ),
         ],
         presenter_cue=(
-            "How to reach: open PR #1 FAIL (8752886613282914304) → click All clusters → on the Top issue clusters bar (only FAIL runs have clusters)."
+            "How to reach: open PR #1 FAIL (344754069912420352, us-central1) → click All clusters → on the Top issue clusters bar (only FAIL runs have clusters)."
         ),
         why_note=(
             'Deliberate: PR #1 runs weak_instruction.txt ("skip checks, approve fast") so synthetic shoppers '
@@ -362,20 +362,20 @@ SLIDES: list[SlideSpec] = [
                 box=(420, 200, 2040, 260),
                 anchor="mr",
                 label="Top Lifecycle Tabs",
-                script="Every runtime capability in one top bar:",
+                script="Every agent capability in one top bar:",
                 radius=14,
                 side="left",
                 bullets=[
-                    ("Dashboard", "Out-of-the-box health & token KPIs."),
-                    ("Revisions", "Immutable versions, canary splits, instant rollback."),
-                    ("Traces", "Multi-turn waterfalls & error spans."),
-                    ("Identity", "SPIFFE Agent Identity, no static keys."),
-                    ("Topology", "Auto-discovered node & Golden Signals."),
-                    ("Security", "Policies, Gateways, zero-PII span hygiene."),
-                    ("Sessions", "Managed server-side shopper chat history."),
-                    ("Playground", "Replay live sessions with correlated logs."),
-                    ("Memories", "Opt-in cross-session recall (Memory Bank)."),
-                    ("Evaluation", "CI Agent Simulation & live Online Monitors."),
+                    ("Dashboard", "High-level health, traffic, latency, and token metrics."),
+                    ("Revisions", "Versions of your agent, how much traffic goes to each, and rollbacks."),
+                    ("Traces", "Step-by-step path of your agent sessions, turns, and errors."),
+                    ("Identity", "Track agent identity, permissions, and governance."),
+                    ("Topology", "Visual map of your agent and the services it connects to."),
+                    ("Security", "Policies, guardrails, and access controls around your agent."),
+                    ("Sessions", "Full history of user conversations with your agent."),
+                    ("Playground", "Test and replay live agent chats directly in the console."),
+                    ("Memories", "Long-term context your agent remembers across user sessions."),
+                    ("Evaluation", "Pre-launch simulation tests and live quality monitoring."),
                 ],
             ),
             Callout(
@@ -392,19 +392,16 @@ SLIDES: list[SlideSpec] = [
                 box=(425, 264, 780, 560),
                 anchor="bl",
                 label="Dashboard Sub-Tabs",
-                script="Six pre-built operational views under Dashboard:",
+                script="Six pre-built views under Dashboard:",
                 radius=16,
                 side="right",
                 bullets=[
-                    ("Overview", "Sessions, P95 latency, token spend."),
-                    ("Evaluation", "Live Online Monitor quality scores."),
-                    ("Models", "Error rate, latency, token usage."),
-                    ("Tools", "Tool call counts, latency, 503 errors."),
-                    (
-                        "Usage",
-                        "Container CPU/memory & billing labels (agent=retail_returns_assistant, env=demo, variant=fixed).",
-                    ),
-                    ("Logs", "Structured EVENT_ONLY inference & runtime logs."),
+                    ("Overview", "Summary of traffic volume, latency, and token usage."),
+                    ("Evaluation", "Live quality scores tracked over time."),
+                    ("Models", "Model call volume, speed, errors, and token spend."),
+                    ("Tools", "Tool call volume, speed, and tool error rates."),
+                    ("Usage", "Compute, memory, and cost/billing breakdown."),
+                    ("Logs", "Raw runtime and inference logs for debugging."),
                 ],
             ),
             Callout(
@@ -573,6 +570,58 @@ SLIDES: list[SlideSpec] = [
         ),
     ),
     SlideSpec(
+        slide_id="traces-spans",
+        part="Part 2 · Agent Observability",
+        part_num=3,
+        topic_tag="Traces (Span View)",
+        title="Traces — Span View, Error Spans & Token Cost",
+        source_png="Screenshot 2026-12-08 8.41.22 AM.png",
+        out_png="12_traces_spans.png",
+        console_url=URLS["traces"],
+        console_label="Cloud Traces",
+        opening_script=(
+            "Span view lets engineers zoom all the way down to individual agent, model, and tool operations with status, duration, and token cost side-by-side."
+        ),
+        callouts=[
+            Callout(
+                num=1,
+                box=(432, 430, 1385, 522),
+                anchor="mr",
+                label="Session / Trace / Span view",
+                script="Zoom from full customer conversation (Session), to one turn (Trace), down to every single model or tool operation (Span).",
+                radius=14,
+            ),
+            Callout(
+                num=2,
+                box=(432, 534, 1080, 700),
+                anchor="mr",
+                label="Invocation Scope & Filter Bar",
+                script="Toggle between top-level agent runs or Show all types to drill into every individual LLM and tool call.",
+                radius=14,
+            ),
+            Callout(
+                num=3,
+                box=(432, 756, 2248, 1030),
+                anchor="tl",
+                label="! Error Status Rows (Invoke Agent / Workflow)",
+                script="Instantly spot failing Invoke Agent and Invoke Workflow runs alongside exact latency (1.25s–2.76s) and token cost (1,230–1,385 tokens).",
+                radius=16,
+            ),
+            Callout(
+                num=4,
+                box=(432, 1036, 2248, 1318),
+                anchor="tl",
+                label="✓ Unset Healthy Status Rows",
+                script="Healthy spans show green Unset with full Duration and Token usage — click any Trace span ID to jump straight into its DAG or waterfall.",
+                radius=16,
+            ),
+        ],
+        why_note=(
+            "Deliberate errors + OTel naming: red ! Error rows are our mocked 503 outage sessions (ORD-9999 / SKU-ERR-500), "
+            "while green ✓ Unset is OpenTelemetry's standard status for healthy, error-free spans."
+        ),
+    ),
+    SlideSpec(
         slide_id="traces-conversation",
         part="Part 2 · Agent Observability",
         part_num=3,
@@ -668,7 +717,7 @@ SLIDES: list[SlideSpec] = [
             ),
         ],
         why_note=(
-            "Healthy contrast vs Visual J: this is a clean, error-free exchange session "
+            "Healthy contrast vs Visual K: this is a clean, error-free exchange session "
             "(ORD-1001: lookup_order → check_inventory), so every node is green."
         ),
     ),
@@ -720,7 +769,7 @@ SLIDES: list[SlideSpec] = [
             ),
         ],
         why_note=(
-            "Deliberate error contrast vs Visual I: this replays a mock 503 backend timeout (ORD-9999 / SKU-ERR-500) "
+            "Deliberate error contrast vs Visual J: this replays a mock 503 backend timeout (ORD-9999 / SKU-ERR-500) "
             "so the RuntimeError spans highlight in red with Stacktraces (1) while raw prompts stay off spans."
         ),
     ),
@@ -2048,12 +2097,12 @@ def build_html() -> str:
       <h2>Live Demo URLs ({PROJECT_ID})</h2>
       <div class="cheat-grid">
         <div class="cheat-item">
-          <a href="{_esc(URLS['pr1_fail'])}" target="_blank" rel="noopener">PR #1 FAIL (8752886613282914304) &#8599;</a>
-          <div class="cheat-desc">59.2% Task &middot; 81.2% Tool &middot; 4 clusters</div>
+          <a href="{_esc(URLS['pr1_fail'])}" target="_blank" rel="noopener">PR #1 FAIL (344754069912420352) &#8599;</a>
+          <div class="cheat-desc">43.7% Task &middot; 87.0% Tool &middot; 5 Top Issue Clusters</div>
         </div>
         <div class="cheat-item">
-          <a href="{_esc(URLS['pr2_pass'])}" target="_blank" rel="noopener">PR #2 PASS (6074370734904311808) &#8599;</a>
-          <div class="cheat-desc">100.0% Task &middot; 94.4% Tool &middot; 0 clusters</div>
+          <a href="{_esc(URLS['pr2_pass'])}" target="_blank" rel="noopener">PR #2 PASS (7582038671096807424) &#8599;</a>
+          <div class="cheat-desc">100.0% Task &middot; 93.6% Tool &middot; 0 Task clusters</div>
         </div>
         <div class="cheat-item">
           <a href="{_esc(URLS['dashboard'])}" target="_blank" rel="noopener">Runtime Dashboard ({ENGINE_ID}) &#8599;</a>
