@@ -61,6 +61,17 @@ def resolve_screenshots_dir() -> Path:
 
 
 SCREENSHOTS_DIR = resolve_screenshots_dir()
+
+
+def resolve_screenshot(filename: str) -> Path:
+    """Resolve a screenshot by exact name or label-prefixed suffix (e.g. PartA-Eval-Intro-<name>)."""
+    direct = SCREENSHOTS_DIR / filename
+    if direct.is_file():
+        return direct
+    for match in sorted(SCREENSHOTS_DIR.glob(f"*{filename}")):
+        if match.is_file():
+            return match
+    return direct
 ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
 ANNOTATED_DIR = ARTIFACTS_DIR / "annotated_screenshots"
 
@@ -547,7 +558,10 @@ SLIDES: list[SlideSpec] = [
         console_label="Agent Topology",
         extra_links=[("Agent Registry", URLS["registry"])],
         opening_script=(
-            "Topology maps every deployed agent across Google Cloud automatically from live OpenTelemetry traffic."
+            "Topology auto-discovers our live agent with real-time Golden Signals (Traffic & P95 Latency) "
+            "and App Hub registration—it's a single node today since our demo uses local tools, and the "
+            "moment you wire it to external MCP servers, Cloud Run services, or other A2A agents, every "
+            "cross-service edge maps automatically (while Traces → Graph shows the inner LLM and tool calls)."
         ),
         callouts=[
             Callout(
@@ -571,7 +585,11 @@ SLIDES: list[SlideSpec] = [
                 box=(680, 610, 1520, 1080),
                 anchor="tl",
                 label="Discovered Agent Node",
-                script="Cloud Console auto-discovers northstar-retail-returns with zero manual architecture diagrams to maintain.",
+                script=(
+                    "It's a single node today since our demo uses local tools; the moment you wire it to "
+                    "external MCP servers, Cloud Run services, or other A2A agents, Topology maps every "
+                    "cross-service edge automatically (while Traces → Graph shows the inner LLM and tool calls)."
+                ),
                 radius=22,
             ),
         ],
@@ -791,7 +809,7 @@ def _badge_center(
 
 def annotate_screenshot(slide: SlideSpec) -> Path:
     """Save a high-resolution annotated QA preview PNG to ``artifacts/annotated_screenshots/``."""
-    src_path = SCREENSHOTS_DIR / slide.source_png
+    src_path = resolve_screenshot(slide.source_png)
     if not src_path.exists():
         raise FileNotFoundError(f"Missing screenshot: {src_path}")
 
@@ -912,7 +930,7 @@ def build_html() -> str:
     slide_blocks: list[str] = []
 
     def render_slide(slide: SlideSpec, idx: int) -> str:
-        src_path = SCREENSHOTS_DIR / slide.source_png
+        src_path = resolve_screenshot(slide.source_png)
         data_uri, orig_w, orig_h = _encode_raw_web_png(src_path)
 
         # Ensure callouts are strictly top-to-bottom ordered by y_mid to avoid tangled lines

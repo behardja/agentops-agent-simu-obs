@@ -50,7 +50,7 @@ def _esc(s: str) -> str:
 
 
 def _render_slide(slide: tt.SlideSpec, idx: int, total: int) -> str:
-    src_path = tt.SCREENSHOTS_DIR / slide.source_png
+    src_path = tt.resolve_screenshot(slide.source_png)
     data_uri, orig_w, orig_h = tt._encode_raw_web_png(src_path, max_width=1440)
     ordered = sorted(slide.callouts, key=lambda c: (c.y_mid, c.num))
 
@@ -1555,7 +1555,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <a class="blurb-jump ext" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Console &#8599;</a>
               </span>
             </div>
-            <p class="blurb-say">&ldquo;From live traffic alone, Cloud auto-discovers the runtime dependency graph&mdash;our shopping agent calling <code>gemini-4-hydrogen</code> and its three backend tools&mdash;so nothing is a black box.&rdquo;</p>
+            <p class="blurb-say">&ldquo;Topology auto-discovers our live agent with real-time Golden Signals (Traffic &amp; P95 Latency) and App Hub registration&mdash;it's a single node today since our demo uses local tools, and the moment you wire it to external MCP servers, Cloud Run services, or other A2A agents, every cross-service edge maps automatically (while Traces &rarr; Graph shows the inner LLM and tool calls).&rdquo;</p>
           </div>
 
           <div class="blurb-item">
