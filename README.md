@@ -22,14 +22,31 @@ Designed so you can demonstrate a real developer workflow live while immediately
 
 ### 1. Push a New Skill to `stage` (via AGY CLI)
 
-Check out `stage`, use **AGY CLI** (`agy`) with its built-in `agy-customizations` skill to scaffold a new skill under `skills/` (or refine [`skills/returns-policy/SKILL.md`](skills/returns-policy/SKILL.md)), and push directly to `stage`:
-
 > **What is a VIP Return Skill?** A VIP Return Skill is a modular `SKILL.md` capability pack that teaches the shopping agent loyalty-tier perks—like extended return windows or expedited exchanges—without rewriting the core agent code, while CI Agent Simulation verifies it doesn't break baseline guardrails like final-sale or >$250 approvals.
 
+**1A · Switch to `stage` branch:**
+
 ```bash
-cd ~/@ME/agentops-sim/agentops-mod-agent-simulation
-git checkout stage && git pull origin stage
-agy --model gemini-4-hydrogen-low --mode accept-edits -p 'Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.'
+cd ~/@ME/agentops-sim/agentops-mod-agent-simulation && git checkout stage && git pull --ff-only origin stage
+```
+
+**1B · Open AGY CLI & Paste Prompt (Gemini 4 Hydrogen Low):**
+
+Open interactive AGY CLI:
+
+```bash
+agy --model gemini-4-hydrogen-low
+```
+
+Paste into AGY CLI:
+
+```text
+Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.
+```
+
+**1C · Commit & push the new skill to `stage`:**
+
+```bash
 git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage
 ```
 

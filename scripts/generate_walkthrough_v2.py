@@ -192,12 +192,15 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
         f'<span class="tag tag-red">{_esc(name)}</span>' for name in ctx["cluster_names"]
     )
 
-    cmd_step1 = (
-        "cd ~/@ME/agentops-sim/agentops-mod-agent-simulation\n"
-        "git checkout stage && git pull origin stage\n"
-        "agy --model gemini-4-hydrogen-low --mode accept-edits -p "
-        "'Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill "
-        "that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.'\n"
+    cmd_step1a = (
+        "cd ~/@ME/agentops-sim/agentops-mod-agent-simulation && git checkout stage && git pull --ff-only origin stage"
+    )
+    cmd_step1b_open = "agy --model gemini-4-hydrogen-low"
+    cmd_step1b_prompt = (
+        "Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill "
+        "that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules."
+    )
+    cmd_step1c = (
         'git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage'
     )
     cmd_reset_stage = (
@@ -1338,14 +1341,31 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     <section id="sec-step1">
       <div class="sec-head">
         <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Push a New Skill to <code>stage</code> (AGY CLI)</h2>
-        <span class="sec-meta">Direct push to stage &middot; agy --model gemini-4-hydrogen-low --mode accept-edits</span>
+        <span class="sec-meta">3 crisp steps (1A &rarr; 1B interactive AGY CLI &rarr; 1C) &middot; gemini-4-hydrogen-low</span>
       </div>
       <div class="card">
-        <div class="cmd-label">Checkout <code>stage</code>, scaffold a skill under <code>skills/</code> via AGY CLI (<code>agy</code> + built-in <code>agy-customizations</code> skill), and push to <code>stage</code> <span class="tag tag-green">AGY CLI</span></div>
+        <div class="cmd-label"><span class="tag tag-blue">1A</span>Switch to <code>stage</code> branch</div>
         <div class="cmd-multi">
-          <pre id="cmdStep1">{_esc(cmd_step1)}</pre>
-          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1">Copy</button>
+          <pre id="cmdStep1a">{_esc(cmd_step1a)}</pre>
+          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1a">Copy</button>
         </div>
+
+        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste Prompt (Gemini 4 Hydrogen Low)</div>
+        <div class="cmd-multi" style="margin-bottom:6px">
+          <pre id="cmdStep1bOpen">{_esc(cmd_step1b_open)}</pre>
+          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bOpen">Copy Open AGY</button>
+        </div>
+        <div class="cmd-multi" style="background:#1E293B;color:#E2E8F0">
+          <pre id="cmdStep1bPrompt">{_esc(cmd_step1b_prompt)}</pre>
+          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bPrompt">Copy Prompt</button>
+        </div>
+
+        <div class="cmd-label"><span class="tag tag-purple">1C</span>Commit &amp; push the new skill to <code>stage</code></div>
+        <div class="cmd-multi">
+          <pre id="cmdStep1c">{_esc(cmd_step1c)}</pre>
+          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1c">Copy</button>
+        </div>
+
         <div class="cue-strip" style="margin-top:8px">
           <strong>What is a VIP Return Skill?</strong> <em>&ldquo;A VIP Return Skill is a modular <code>SKILL.md</code> capability pack that teaches the shopping agent loyalty-tier perks&mdash;like extended return windows or expedited exchanges&mdash;without rewriting the core agent code, while CI Agent Simulation verifies it doesn&rsquo;t break baseline guardrails like final-sale or &gt;$250 approvals.&rdquo;</em>
         </div>
