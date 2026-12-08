@@ -327,26 +327,26 @@ SLIDES: list[SlideSpec] = [
         part_num=2,
         topic_tag="northstar-retail-returns · Dashboard · Overview",
         title="northstar-retail-returns — Dashboard & Overview",
-        source_png="Screenshot 2026-12-07 3.10.35 PM.png",
+        source_png="PartB-ObsIntro-Screenshot 2026-12-08 6.13.28 AM.png",
         out_png="03_dashboard_overview.png",
         console_url=URLS["dashboard"],
         console_label="Runtime Dashboard",
         extra_links=[("Drift Alert", URLS["drift_alert"])],
         opening_script=(
-            "Once deployed, northstar-retail-returns gets a zero-config production command center on Agent Engine."
+            "Once deployed, northstar-retail-returns gets a zero-config production command center on Agent Engine with live OpenTelemetry KPIs."
         ),
         callouts=[
             Callout(
                 num=1,
-                box=(412, 212, 2036, 268),
+                box=(420, 200, 2040, 260),
                 anchor="mr",
                 label="Lifecycle Top Nav",
-                script="Every tab — Dashboard, Revisions, Traces, Identity, Topology, Security, Playground — lives right here.",
+                script="One console unifies Dashboard, Revisions, Traces, Identity, Topology, Security, Sessions, Playground, Memories, and Evaluation.",
                 radius=14,
             ),
             Callout(
                 num=2,
-                box=(2132, 342, 2445, 400),
+                box=(2135, 332, 2460, 392),
                 anchor="ml",
                 label="Recommended Alerts",
                 script="Wires Cloud Monitoring alerts — including our Quality Drift Alert (1199465423024850191) below 80%.",
@@ -354,7 +354,7 @@ SLIDES: list[SlideSpec] = [
             ),
             Callout(
                 num=3,
-                box=(412, 272, 754, 570),
+                box=(425, 264, 780, 560),
                 anchor="bl",
                 label="Dashboard Sub-Tabs",
                 script="The left rail splits observability into Overview, Evaluation, Models, Tools, Usage, and Logs.",
@@ -362,18 +362,66 @@ SLIDES: list[SlideSpec] = [
             ),
             Callout(
                 num=4,
-                box=(792, 404, 2438, 588),
+                box=(815, 398, 2460, 586),
                 anchor="tl",
-                label="Live Traffic KPIs",
-                script="Track live multi-turn volume instantly: 91 sessions, 2.4 avg turns, 218 invocations.",
+                label="Live Volume KPIs (Last 1h)",
+                script="Real-time Last-1h telemetry tracks 66 sessions, 2.424 avg turns per session, and 161 agent invocations.",
                 radius=16,
             ),
             Callout(
                 num=5,
-                box=(798, 792, 2438, 996),
+                box=(815, 790, 2460, 990),
                 anchor="tl",
-                label="OTel Latency & Tokens",
-                script="OpenTelemetry surfaces P95 latency and exact input/output tokens for SREs and FinOps.",
+                label="OTel Latency & Token Spend",
+                script="Reported-by-agent OTel metrics surface P95 latency (16.25s), 539,962 input tokens, and 78,159 output tokens.",
+                radius=16,
+            ),
+        ],
+    ),
+    SlideSpec(
+        slide_id="dashboard-models",
+        part="Part 2 · Agent Observability",
+        part_num=2,
+        topic_tag="Dashboard · Models",
+        title="Dashboard → Models — Health, Call Depth & Token Usage",
+        source_png="Screenshot 2026-12-08 6.39.13 AM.png",
+        out_png="04_dashboard_models.png",
+        console_url=URLS["dashboard"],
+        console_label="Dashboard → Models",
+        opening_script=(
+            "Dashboard → Models tracks gemini-4-hydrogen health, per-invocation call depth, and live token bursts with zero custom instrumentation."
+        ),
+        callouts=[
+            Callout(
+                num=1,
+                box=(420, 355, 780, 422),
+                anchor="bl",
+                label="Models Sub-Tab",
+                script="Isolate gemini-4-hydrogen telemetry across any time window to benchmark every model or prompt upgrade.",
+                radius=14,
+            ),
+            Callout(
+                num=2,
+                box=(838, 434, 1618, 950),
+                anchor="tl",
+                label="Error Rate & Quota Guardrails",
+                script="Error rate by model and quota-exceeded charts immediately flag model failures or throttling (0% errors here).",
+                radius=16,
+            ),
+            Callout(
+                num=3,
+                box=(1635, 434, 2436, 956),
+                anchor="tl",
+                label="Inference Calls per Invocation",
+                script="Tracks p50, p95, and p99 LLM round-trips per agent turn — peaking at 4 calls during multi-tool exchanges.",
+                radius=16,
+            ),
+            Callout(
+                num=4,
+                box=(838, 976, 2436, 1316),
+                anchor="tl",
+                label="Token Usage by Model",
+                script="Visualizes gemini-4-hydrogen token bursts (>100K tokens) so FinOps and SRE teams spot runaway context windows early.",
                 radius=16,
             ),
         ],
@@ -385,7 +433,7 @@ SLIDES: list[SlideSpec] = [
         topic_tag="Revisions",
         title="Revisions — Canary Splits & Instant Rollback",
         source_png="Screenshot 2026-12-07 2.25.22 PM.png",
-        out_png="04_revisions.png",
+        out_png="05_revisions.png",
         console_url=URLS["runtime_overview"],
         console_label="Runtime Revisions",
         opening_script=(
@@ -422,39 +470,95 @@ SLIDES: list[SlideSpec] = [
         slide_id="traces-list",
         part="Part 2 · Agent Observability",
         part_num=3,
-        topic_tag="Traces (Explorer)",
-        title="Traces — Multi-Turn Explorer & Errors",
-        source_png="Screenshot 2026-12-07 2.24.47 PM.png",
-        out_png="05_traces_list.png",
+        topic_tag="Traces (Session View)",
+        title="Traces — Session View, Latency & Tool Call Errors",
+        source_png="Screenshot 2026-12-08 6.22.12 AM.png",
+        out_png="06_traces_list.png",
         console_url=URLS["traces"],
         console_label="Cloud Traces",
         opening_script=(
-            "Traces indexes every production session, latency outlier, token count, and backend error automatically."
+            "Traces groups every multi-turn conversation in Session view — surfacing latency outliers, model calls, and backend tool errors immediately."
         ),
         callouts=[
             Callout(
                 num=1,
-                box=(432, 362, 1398, 458),
+                box=(432, 430, 1385, 524),
                 anchor="mr",
-                label="Session / Trace / Span",
-                script="Switch seamlessly from full multi-turn sessions down to individual LLM and tool spans.",
+                label="Session / Trace / Span Switcher",
+                script="Switch seamlessly between full multi-turn Sessions, single Traces, or individual Span operations.",
                 radius=14,
             ),
             Callout(
                 num=2,
-                box=(1582, 642, 1948, 1002),
-                anchor="tr",
-                label="Latency & Token Cost",
-                script="Spot slow or expensive turns instantly using side-by-side duration and token columns.",
+                box=(432, 668, 2480, 725),
+                anchor="tl",
+                label="Multi-Turn Telemetry Columns",
+                script="Every row tracks Duration, Avg. latency, Agent invocations, Model calls, and Tool call errors out of the box.",
+                radius=14,
+            ),
+            Callout(
+                num=3,
+                box=(2255, 728, 2475, 902),
+                anchor="ml",
+                label="503 Tool Call Errors Surfaced",
+                script="Backend OMS/warehouse 503 faults (ORD-9999 & SKU-ERR-500) surface immediately as non-zero Tool call errors (2, 3, 1, 3).",
+                radius=14,
+            ),
+            Callout(
+                num=4,
+                box=(495, 908, 2475, 1315),
+                anchor="tl",
+                label="Drill-Down Session List",
+                script="Click any Session ID to inspect its complete multi-trace conversation, reasoning DAG, and latency waterfall.",
+                radius=16,
+            ),
+        ],
+    ),
+    SlideSpec(
+        slide_id="traces-conversation",
+        part="Part 2 · Agent Observability",
+        part_num=3,
+        topic_tag="Traces (Session Conversation)",
+        title="Traces — Session Conversation & System Policy Audit",
+        source_png="Screenshot 2026-12-08 6.21.30 AM.png",
+        out_png="07_traces_conversation.png",
+        console_url=URLS["traces"],
+        console_label="Session Conversation",
+        opening_script=(
+            "Clicking a session opens every turn alongside the exact System Message policy rules, token totals, and inline Evaluation tab."
+        ),
+        callouts=[
+            Callout(
+                num=1,
+                box=(685, 75, 1820, 210),
+                anchor="tl",
+                label="Session Summary & Evaluation Tab",
+                script="Header summarizes total Duration (15.472s), 3 Traces, GenAI Tokens (11.5K in / 1.6K out), and links directly to Evaluation.",
+                radius=14,
+            ),
+            Callout(
+                num=2,
+                box=(155, 80, 682, 745),
+                anchor="bl",
+                label="Multi-Trace Session Rail",
+                script="Left rail lists all 3 traces inside Session 9219766978745466880 so reviewers step through each turn in order.",
                 radius=16,
             ),
             Callout(
                 num=3,
-                box=(452, 1042, 2248, 1160),
-                anchor="mr",
-                label="503 Fault Surfacing",
-                script="Red Error badges isolate upstream OMS/warehouse 503 outages from model mistakes immediately.",
-                radius=14,
+                box=(710, 310, 2465, 945),
+                anchor="tl",
+                label="Active Policy System Message",
+                script="Audit the exact 7-rule Northstar Retail System Message active at runtime to prove which policy version governed the reply.",
+                radius=16,
+            ),
+            Callout(
+                num=4,
+                box=(710, 965, 2465, 1280),
+                anchor="tl",
+                label="Formatted Shopper & Agent Turns",
+                script="Formatted/Raw transcripts display the customer prompt and assistant reply turn-by-turn for instant debugging.",
+                radius=16,
             ),
         ],
     ),
@@ -463,45 +567,45 @@ SLIDES: list[SlideSpec] = [
         part="Part 2 · Agent Observability",
         part_num=3,
         topic_tag="Traces (Graph)",
-        title="Traces — Visual Execution Graph (DAG)",
-        source_png="Screenshot 2026-12-07 2.25.03 PM.png",
-        out_png="06_traces_graph.png",
+        title="Traces — Multi-Tool Execution Graph (DAG) & Turn Details",
+        source_png="Screenshot 2026-12-08 6.21.11 AM.png",
+        out_png="08_traces_graph.png",
         console_url=URLS["traces"],
         console_label="Trace Graph",
         opening_script=(
-            "Clicking any trace renders the agent's live reasoning loop as a clear DAG."
+            "Selecting any trace renders the agent's full multi-tool reasoning DAG alongside its turn conversation, logs, and evaluation scores."
         ),
         callouts=[
             Callout(
                 num=1,
-                box=(592, 16, 1268, 86),
-                anchor="mr",
-                label="Turn Bill of Materials",
-                script="Top KPIs summarize exact turn cost: 5.06s, 5 spans, 5.3K/340 tokens.",
+                box=(710, 72, 2480, 148),
+                anchor="tl",
+                label="Turn Telemetry & Cloud Trace Link",
+                script="Summarizes Duration (8.722s), 7 Spans, GenAI Tokens (4.9K in / 1K out), Graph/Timeline toggle, and View in Cloud Trace.",
                 radius=14,
             ),
             Callout(
                 num=2,
-                box=(282, 192, 2038, 552),
+                box=(1120, 245, 1985, 558),
                 anchor="tl",
-                label="Live Reasoning Flow",
-                script="Watch Gemini plan (1.57s), run process_return (680µs), and draft the confirmation (3.13s).",
+                label="Multi-Tool Reasoning DAG",
+                script="Visualizes invoke_workflow → invoke_agent calling gemini-4-hydrogen interleaved with lookup_order and check_inventory.",
                 radius=18,
             ),
             Callout(
                 num=3,
-                box=(162, 742, 998, 812),
+                box=(155, 465, 680, 600),
                 anchor="mr",
-                label="Span Inspector Tabs",
-                script="Inspect Attributes, Logs, and Stacktraces on any tool node just like microservices.",
+                label="Selected Turn in Session",
+                script="Click any trace in the 3-trace session sidebar to inspect that specific multi-tool turn in isolation.",
                 radius=14,
             ),
             Callout(
                 num=4,
-                box=(2200, 822, 2496, 882),
-                anchor="ml",
-                label="GenAI Filter Toggle",
-                script="Filter out infra noise to view pure OpenTelemetry GenAI semantic attributes.",
+                box=(685, 785, 1365, 855),
+                anchor="mr",
+                label="Conversation, Logs & Evaluation",
+                script="Bottom drawer pivots between Formatted/Raw Conversation, Summary, correlated Logs, and Online Evaluation scores.",
                 radius=14,
             ),
         ],
@@ -510,38 +614,46 @@ SLIDES: list[SlideSpec] = [
         slide_id="traces-timeline",
         part="Part 2 · Agent Observability",
         part_num=3,
-        topic_tag="Traces (Timeline & PII)",
-        title="Traces — Waterfall Timeline & PII Hygiene",
-        source_png="Screenshot 2026-12-07 2.25.09 PM.png",
-        out_png="07_traces_timeline.png",
+        topic_tag="Traces (Error Timeline & PII)",
+        title="Traces — Error Waterfall Timeline & Zero-PII Attributes",
+        source_png="Screenshot 2026-12-08 6.21.41 AM.png",
+        out_png="09_traces_timeline.png",
         console_url=URLS["traces"],
         console_label="Trace Timeline",
         opening_script=(
-            "Timeline pinpoints model versus API latency while proving zero customer PII leaks into traces."
+            "Timeline separates LLM latency from millisecond tool failures while exposing stacktraces and zero-PII OpenTelemetry attributes."
         ),
         callouts=[
             Callout(
                 num=1,
-                box=(2272, 18, 2504, 80),
-                anchor="bl",
-                label="Graph / Timeline Switch",
-                script="Flip between structural Graph and critical-path Waterfall in one click.",
+                box=(165, 80, 2515, 165),
+                anchor="tl",
+                label="Trace Explorer & Token Split",
+                script="Cloud Trace Explorer adds Share, Find in Trace, Show on spans, and exact token usage (1.2K in / 114 out) across 2.007s.",
                 radius=14,
             ),
             Callout(
                 num=2,
-                box=(162, 168, 2502, 372),
-                anchor="bl",
-                label="LLM vs. Tool Split",
-                script="Two gemini-4-hydrogen calls take 4.7s while process_return takes 680µs — showing where to optimize.",
+                box=(175, 198, 2518, 435),
+                anchor="tl",
+                label="LLM Latency vs Tool Error Waterfall",
+                script="Waterfall pinpoints 1.769s in gemini-4-hydrogen vs red 6.37ms lookup_order and 5.423ms check_inventory failures.",
                 radius=16,
             ),
             Callout(
                 num=3,
-                box=(162, 934, 2065, 1236),
+                box=(148, 718, 1020, 868),
                 anchor="mr",
-                label="PII-Safe Span Hygiene",
-                script="Full platform telemetry is captured with zero raw prompts or PII logged by policy.",
+                label="Error Status & Stacktrace Tab",
+                script="Failed invoke_agent span surfaces ERROR status, 92.6% total time attribution, and a one-click Stacktraces (1) tab.",
+                radius=14,
+            ),
+            Callout(
+                num=4,
+                box=(158, 888, 2505, 1315),
+                anchor="tl",
+                label="Zero-PII OTel Attributes & RuntimeError",
+                script="Captures error.type = RuntimeError and gcp.agent_engine resource metadata with zero customer PII leaked into spans.",
                 radius=16,
             ),
         ],
@@ -553,7 +665,7 @@ SLIDES: list[SlideSpec] = [
         topic_tag="Topology",
         title="Topology — Auto-Discovered Service Map",
         source_png="Screenshot 2026-12-07 2.22.43 PM.png",
-        out_png="08_topology.png",
+        out_png="10_topology.png",
         console_url=URLS["topology"],
         console_label="Agent Topology",
         extra_links=[("Agent Registry", URLS["registry"])],
@@ -604,7 +716,7 @@ SLIDES: list[SlideSpec] = [
         topic_tag="Sessions",
         title="Sessions — Managed History & Playground Replay",
         source_png="Screenshot 2026-12-07 4.58.07 PM.png",
-        out_png="09_sessions.png",
+        out_png="11_sessions.png",
         console_url=URLS["runtime_overview"],
         console_label="Runtime Sessions",
         opening_script=(
@@ -644,7 +756,7 @@ SLIDES: list[SlideSpec] = [
         topic_tag="Playground",
         title="Playground — Live Replay & Correlated Logs Drawer",
         source_png="Screenshot 2026-12-07 4.58.27 PM.png",
-        out_png="10_playground.png",
+        out_png="12_playground.png",
         console_url=URLS["runtime_overview"],
         console_label="Runtime Playground",
         opening_script=(
@@ -698,15 +810,6 @@ DASHBOARD_SUBTAB_CARDS: list[TopicCard] = [
         ),
         console_url=URLS["online_monitors"],
         console_label="Online Monitors",
-    ),
-    TopicCard(
-        topic="Models",
-        parent_section="Dashboard → Models",
-        script=(
-            "Track gemini-4-hydrogen throughput, P95 latency, errors, and token balance to evaluate every model upgrade."
-        ),
-        console_url=URLS["dashboard"],
-        console_label="Dashboard",
     ),
     TopicCard(
         topic="Tools",
@@ -1079,34 +1182,30 @@ def build_html() -> str:
     slide_blocks.append(render_slide(SLIDES[1], 2))
     slide_blocks.append(render_slide(SLIDES[2], 3))
 
-    # PART 2 · AGENT OBSERVABILITY (CD / Live Runtime): Slides 4-11 + Sub-Tabs + Governance
+    # PART 2 · AGENT OBSERVABILITY (CD / Live Runtime): Slides 4-13 + Sub-Tabs + Governance
     slide_blocks.append(
         """
         <div class="chapter-banner chapter-obs" id="part-observability">
           <div class="chapter-top">
             <span class="chapter-badge obs">PART 2 &middot; AGENT OBSERVABILITY (CD / LIVE RUNTIME)</span>
-            <span class="chapter-meta">Slides 4&ndash;11 &amp; 8 Live Tabs &middot; Dashboard, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
+            <span class="chapter-meta">Slides 4&ndash;13 &amp; Live Tabs &middot; Dashboard, Models, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
           </div>
         </div>
         """
     )
     slide_blocks.append(render_slide(SLIDES[3], 4))
+    slide_blocks.append(render_slide(SLIDES[4], 5))
     slide_blocks.append(
         render_card_section(
             sec_id="dashboard-subtabs",
             part_label="Part 2 · Agent Observability",
             part_num=2,
-            title="Dashboard Sub-Tabs — Evaluation, Models, Tools, Usage & Logs",
+            title="Dashboard Sub-Tabs — Evaluation, Tools, Usage & Logs",
             cards=DASHBOARD_SUBTAB_CARDS,
         )
     )
-    slide_blocks.append(render_slide(SLIDES[4], 5))
-    slide_blocks.append(render_slide(SLIDES[5], 6))
-    slide_blocks.append(render_slide(SLIDES[6], 7))
-    slide_blocks.append(render_slide(SLIDES[7], 8))
-    slide_blocks.append(render_slide(SLIDES[8], 9))
-    slide_blocks.append(render_slide(SLIDES[9], 10))
-    slide_blocks.append(render_slide(SLIDES[10], 11))
+    for idx in range(5, len(SLIDES)):
+        slide_blocks.append(render_slide(SLIDES[idx], idx + 1))
     slide_blocks.append(
         render_card_section(
             sec_id="runtime-governance",

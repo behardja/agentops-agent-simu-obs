@@ -44,16 +44,18 @@ GITHUB_CD_RUN_URL = f"https://github.com/{GITHUB_REPO}/actions/runs/47931924162"
 GITHUB_STAGE_URL = f"https://github.com/{GITHUB_REPO}/tree/stage"
 GITHUB_PROD_URL = f"https://github.com/{GITHUB_REPO}/tree/prod"
 
-VISUAL_LETTERS = list("ABCDEFGHIJK")
+VISUAL_LETTERS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 VISUAL_SHORT_LABELS: dict[str, str] = {
     "sim-create": "Evaluation → New Experiment & Generate Sessions",
     "sim-experiment": "Evaluation Experiment",
     "sim-clusters": "Issue Clusters",
     "dashboard-overview": "Dashboard → Overview",
+    "dashboard-models": "Dashboard → Models",
     "revisions": "Revisions",
-    "traces-list": "Traces List",
-    "traces-graph": "Traces Graph",
-    "traces-timeline": "Traces Timeline",
+    "traces-list": "Traces — Session View",
+    "traces-conversation": "Traces — Session Conversation & Policy",
+    "traces-graph": "Traces — Multi-Tool Graph",
+    "traces-timeline": "Traces — Error Waterfall Timeline",
     "topology": "Topology",
     "sessions": "Sessions",
     "playground": "Playground",
@@ -165,6 +167,7 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
 
 def _render_visual_index(slides: list[tt.SlideSpec]) -> str:
     pills: list[str] = []
+    last_letter = VISUAL_LETTERS[len(slides) - 1]
     for idx, slide in enumerate(slides):
         letter = VISUAL_LETTERS[idx]
         short_label = VISUAL_SHORT_LABELS.get(slide.slide_id, slide.title)
@@ -177,10 +180,10 @@ def _render_visual_index(slides: list[tt.SlideSpec]) -> str:
             f"</a>"
         )
     return f"""
-      <div class="visual-index" id="visual-order-index" aria-label="Visual Order Index A through K">
+      <div class="visual-index" id="visual-order-index" aria-label="Visual Order Index A through {last_letter}">
         <div class="vidx-head">
-          <span class="vidx-title">Visual Order Index (A&ndash;K)</span>
-          <span class="vidx-hint">11 Console visuals &middot; <strong>A&ndash;C</strong> Agent Simulation &middot; <strong>D&ndash;K</strong> Agent Observability &middot; click any pill to jump &amp; auto-expand</span>
+          <span class="vidx-title">Visual Order Index (A&ndash;{last_letter})</span>
+          <span class="vidx-hint">{len(slides)} Console visuals &middot; <strong>A&ndash;C</strong> Agent Simulation &middot; <strong>D&ndash;{last_letter}</strong> Agent Observability &middot; click any pill to jump &amp; auto-expand</span>
         </div>
         <div class="vidx-pills">
           {''.join(pills)}
@@ -402,21 +405,24 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     warmup_cmd = "uv run python scripts/prepopulate_observability.py --sessions 10"
 
     total_slides = len(tt.SLIDES)
+    last_visual_letter = VISUAL_LETTERS[total_slides - 1]
     visual_index_html = _render_visual_index(tt.SLIDES)
     sim_slides_html = "\n".join(
         _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(0, 3)
     )
     sim_io_diagram_html = _render_sim_io_diagram(ctx)
-    obs_dashboard_slide = _render_slide(tt.SLIDES[3], 4, total_slides, VISUAL_LETTERS[3])
+    obs_dashboard_slides = "\n".join(
+        _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(3, 5)
+    )
     obs_subtab_cards = _render_topic_cards(
         sec_id="dashboard-subtabs",
         part_label="Part 2 · Agent Observability",
         part_num=2,
-        title="Dashboard Sub-Tabs — Evaluation, Models, Tools, Usage & Logs",
+        title="Dashboard Sub-Tabs — Evaluation, Tools, Usage & Logs",
         cards=tt.DASHBOARD_SUBTAB_CARDS,
     )
     obs_rest_slides = "\n".join(
-        _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(4, total_slides)
+        _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(5, total_slides)
     )
     obs_gov_cards = _render_topic_cards(
         sec_id="runtime-governance",
@@ -1867,7 +1873,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     <section class="hero">
       <div class="hero-top">
         <h1>Northstar Retail AgentOps — Unified Live Demo Walkthrough (v2)</h1>
-        <span class="hero-badge">4-Step Live Flow &middot; 11 Annotated Console Views (A&ndash;K) &middot; 17/17 Topics</span>
+        <span class="hero-badge">4-Step Live Flow &middot; {total_slides} Annotated Console Views (A&ndash;{last_visual_letter}) &middot; 17/17 Topics</span>
       </div>
       <div class="meta-chips">
         <span class="meta-chip">{proj}</span>
@@ -1913,7 +1919,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
               <a class="flow-box" href="#sec-step4a">
                 <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 4</span>
                 <span class="flow-title">4. Cloud Console (Simulation + Observability)</span>
-                <span class="flow-desc">Walk through all 11 annotated Console views (A&ndash;K) &amp; 17 topics with zero waiting.</span>
+                <span class="flow-desc">Walk through all {total_slides} annotated Console views (A&ndash;{last_visual_letter}) &amp; 17 topics with zero waiting.</span>
               </a>
             </div>
             <div class="status-pill">
@@ -2142,7 +2148,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     <!-- ==================== STEP 4 HEADER & VISUAL INDEX (A-K) ==================== -->
     <div class="sec-head" id="sec-step4">
       <h2><span class="sec-badge sec-badge-demo">STEP 4</span>Walk Through Cloud Console &mdash; Pre-Populated Visual Talk-Track</h2>
-      <span class="sec-meta">11 collapsible annotated Console visuals (A&ndash;K) &middot; hover or click any badge/card to focus its connector</span>
+      <span class="sec-meta">{total_slides} collapsible annotated Console visuals (A&ndash;{last_visual_letter}) &middot; hover or click any badge/card to focus its connector</span>
     </div>
     {visual_index_html}
 
@@ -2155,7 +2161,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
             <span class="sec-badge sec-badge-demo">10-MIN BLURBS</span>
             <span class="sec-summary-title">10-Minute Stage Cheat Sheet &amp; 1-Sentence Customer Blurbs (All 11 Topics)</span>
           </span>
-          <span class="sec-meta">Pacing bar + click any jump pill to open &amp; scroll to its visual (A&ndash;K)</span>
+          <span class="sec-meta">Pacing bar + click any jump pill to open &amp; scroll to its visual (A&ndash;{last_visual_letter})</span>
         </summary>
         <div class="sec-body">
           <div class="pacing-box" style="margin-bottom:0">
@@ -2190,7 +2196,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Dashboard</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-dashboard-overview">Visual D &darr;</a>
+                    <a class="blurb-jump" href="#slide-dashboard-overview">Visuals D&ndash;E &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2201,7 +2207,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Revisions</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-revisions">Visual E &darr;</a>
+                    <a class="blurb-jump" href="#slide-revisions">Visual F &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2212,7 +2218,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Traces</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-traces-list">Visuals F&ndash;H &darr;</a>
+                    <a class="blurb-jump" href="#slide-traces-list">Visuals G&ndash;J &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2234,7 +2240,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Topology</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-topology">Visual I &darr;</a>
+                    <a class="blurb-jump" href="#slide-topology">Visual K &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2256,7 +2262,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Sessions</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-sessions">Visual J &darr;</a>
+                    <a class="blurb-jump" href="#slide-sessions">Visual L &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2267,7 +2273,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Playground</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-playground">Visual K &darr;</a>
+                    <a class="blurb-jump" href="#slide-playground">Visual M &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2368,7 +2374,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
             <span class="chapter-badge obs">STEP 4B &middot; PART 2: AGENT OBSERVABILITY (CD / LIVE RUNTIME &mdash; runtimeRevisions/{rev})</span>
           </span>
-          <span class="chapter-meta">Visuals D&ndash;K (Slides 4&ndash;11) &amp; 8 Live Tabs &middot; Dashboard, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
+          <span class="chapter-meta">Visuals D&ndash;{last_visual_letter} (Slides 4&ndash;{total_slides}) &amp; Live Tabs &middot; Dashboard, Models, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
         </summary>
         <div class="sec-body">
           <div class="grid-4">
@@ -2410,7 +2416,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
             </div>
           </div>
 
-          {obs_dashboard_slide}
+          {obs_dashboard_slides}
           {obs_subtab_cards}
           {obs_rest_slides}
           {obs_gov_cards}
