@@ -1,12 +1,12 @@
 ---
 name: skill-builder
-description: Rapidly create or complete a concise Agent SKILL.md under skills/ in a single file write with zero exploration.
+description: Rapidly create a uniquely named Agent SKILL.md under skills/ in a single write_file call with zero exploration.
 ---
 
 # Fast Skill Builder
 
-When asked to create or complete a skill file under `skills/`:
-1. Do **NOT** read other files, list directories, or run shell commands.
-2. Immediately write or edit the exact target `SKILL.md` in **one tool call**.
-3. Format: YAML frontmatter (`name`, `description`), a `# Title`, and 4 short policy bullets (total <= 15 lines).
-4. Reply with a 1-line confirmation citing the file path.
+When asked to create a new skill under `skills/`:
+1. Do **NOT** read files, list directories, or run shell commands.
+2. Append a unique 6-digit `HHMMSS` suffix (from the current UTC time in context, or a fresh 6-digit number if no clock is present) to the kebab-case slug so every run creates a brand-new folder: `skills/<slug>-<HHMMSS>/SKILL.md` with YAML `name: <slug>-<HHMMSS>`.
+3. Immediately call `write_file` **once** (`Overwrite: false`) with YAML frontmatter (`name`, `description`), `# Title`, and 4 short policy bullets (total <= 12 lines).
+4. Reply with a 1-line confirmation citing the exact file path.

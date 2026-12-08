@@ -30,7 +30,7 @@ Designed so you can demonstrate a real developer workflow live while immediately
 cd ~/@ME/agentops-sim/agentops-mod-agent-simulation && git checkout stage && git pull --ff-only origin stage
 ```
 
-**1B · Open AGY CLI & Paste `/skill-builder` Prompt** *(launch `agy` from inside `agentops-mod-agent-simulation/` after `1A` to enable `/skill-builder` autocomplete and force-load `.agents/skills/skill-builder/SKILL.md` in ~8–10s)*:
+**1B · Open AGY CLI & Paste `/skill-builder` Prompt** *(launch `agy` from inside `agentops-mod-agent-simulation/` after `1A` for `/skill-builder` autocomplete — every run stamps out a uniquely timestamped `skills/vip-expedited-exchange-<HHMMSS>/SKILL.md` in ~6s so you can re-run Step 1 repeatedly without collisions)*:
 
 Open interactive AGY CLI:
 
@@ -41,13 +41,13 @@ agy --model gemini-4-hydrogen-low
 Paste into AGY CLI:
 
 ```text
-/skill-builder create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.
+/skill-builder create a new VIP expedited exchange skill under skills/ that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.
 ```
 
 **1C · Commit & push the new skill to `stage`:**
 
 ```bash
-git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage
+git add . && git commit -m "Add VIP return policy skill" && git push origin stage
 ```
 
 ### 2. Open the `stage` → `prod` PR in GitHub Console (No Merge Needed!)
@@ -155,3 +155,4 @@ uv run python scripts/verify_demo_ready.py
 cd ~/@ME/agentops-sim/agentops-mod-agent-simulation
 git checkout stage && git reset --hard origin/prod && git push --force-with-lease origin stage
 ```
++

@@ -197,11 +197,11 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     )
     cmd_step1b_open = "agy --model gemini-4-hydrogen-low"
     cmd_step1b_prompt = (
-        "/skill-builder create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill "
+        "/skill-builder create a new VIP expedited exchange skill under skills/ "
         "that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules."
     )
     cmd_step1c = (
-        'git add skills/ && git commit -m "Add VIP return policy skill" && git push origin stage'
+        'git add . && git commit -m "Add VIP return policy skill" && git push origin stage'
     )
     cmd_reset_stage = (
         "cd ~/@ME/agentops-sim/agentops-mod-agent-simulation\n"
@@ -1350,7 +1350,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1a">Copy</button>
         </div>
 
-        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste <code>/skill-builder</code> Prompt <span class="muted" style="font-weight:500">(launch <code>agy</code> inside <code>agentops-mod-agent-simulation/</code> after 1A for <code>/skill-builder</code> autocomplete &amp; force-loading <code>.agents/skills/skill-builder/SKILL.md</code> in ~8&ndash;10s)</span></div>
+        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste <code>/skill-builder</code> Prompt <span class="muted" style="font-weight:500">(launch <code>agy</code> inside <code>agentops-mod-agent-simulation/</code> after 1A for <code>/skill-builder</code> autocomplete &mdash; every run creates a uniquely timestamped <code>skills/vip-expedited-exchange-&lt;HHMMSS&gt;/SKILL.md</code> in ~6s with zero collisions)</span></div>
         <div class="cmd-multi" style="margin-bottom:6px">
           <pre id="cmdStep1bOpen">{_esc(cmd_step1b_open)}</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bOpen">Copy Open AGY</button>

@@ -1108,19 +1108,19 @@
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1a">Copy</button>
         </div>
 
-        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste <code>/skill-builder</code> Prompt <span class="muted" style="font-weight:500">(launch <code>agy</code> inside <code>agentops-mod-agent-simulation/</code> after 1A for <code>/skill-builder</code> autocomplete &amp; force-loading <code>.agents/skills/skill-builder/SKILL.md</code> in ~8&ndash;10s)</span></div>
+        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste <code>/skill-builder</code> Prompt <span class="muted" style="font-weight:500">(launch <code>agy</code> inside <code>agentops-mod-agent-simulation/</code> after 1A for <code>/skill-builder</code> autocomplete &mdash; every run creates a uniquely timestamped <code>skills/vip-expedited-exchange-&lt;HHMMSS&gt;/SKILL.md</code> in ~6s with zero collisions)</span></div>
         <div class="cmd-multi" style="margin-bottom:6px">
           <pre id="cmdStep1bOpen">agy --model gemini-4-hydrogen-low</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bOpen">Copy Open AGY</button>
         </div>
         <div class="cmd-multi" style="background:#1E293B;color:#E2E8F0">
-          <pre id="cmdStep1bPrompt">/skill-builder create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and &gt;$250 supervisor escalation rules.</pre>
+          <pre id="cmdStep1bPrompt">/skill-builder create a new VIP expedited exchange skill under skills/ that preserves the Northstar Retail 30-day return window, final-sale exclusion, and &gt;$250 supervisor escalation rules.</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bPrompt">Copy Prompt</button>
         </div>
 
         <div class="cmd-label"><span class="tag tag-purple">1C</span>Commit &amp; push the new skill to <code>stage</code></div>
         <div class="cmd-multi">
-          <pre id="cmdStep1c">git add skills/ &amp;&amp; git commit -m &quot;Add VIP return policy skill&quot; &amp;&amp; git push origin stage</pre>
+          <pre id="cmdStep1c">git add . &amp;&amp; git commit -m &quot;Add VIP return policy skill&quot; &amp;&amp; git push origin stage</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1c">Copy</button>
         </div>
 
