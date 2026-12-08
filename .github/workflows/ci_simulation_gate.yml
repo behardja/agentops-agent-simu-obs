@@ -6,14 +6,6 @@ on:
       - stage
       - prod
       - main
-    paths:
-      - "app/**"
-      - "skills/**"
-      - "eval/**"
-      - "tests/**"
-      - "scripts/**"
-      - "pyproject.toml"
-      - "Dockerfile"
   workflow_dispatch:
     inputs:
       prompt_variant:
