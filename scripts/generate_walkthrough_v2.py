@@ -44,12 +44,27 @@ GITHUB_CD_RUN_URL = f"https://github.com/{GITHUB_REPO}/actions/runs/47931924162"
 GITHUB_STAGE_URL = f"https://github.com/{GITHUB_REPO}/tree/stage"
 GITHUB_PROD_URL = f"https://github.com/{GITHUB_REPO}/tree/prod"
 
+VISUAL_LETTERS = list("ABCDEFGHIJK")
+VISUAL_SHORT_LABELS: dict[str, str] = {
+    "sim-create": "Evaluation → New Experiment & Generate Sessions",
+    "sim-experiment": "Evaluation Experiment",
+    "sim-clusters": "Issue Clusters",
+    "dashboard-overview": "Dashboard → Overview",
+    "revisions": "Revisions",
+    "traces-list": "Traces List",
+    "traces-graph": "Traces Graph",
+    "traces-timeline": "Traces Timeline",
+    "topology": "Topology",
+    "sessions": "Sessions",
+    "playground": "Playground",
+}
+
 
 def _esc(s: str) -> str:
     return html_lib.escape(s, quote=True)
 
 
-def _render_slide(slide: tt.SlideSpec, idx: int, total: int) -> str:
+def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str) -> str:
     src_path = tt.resolve_screenshot(slide.source_png)
     data_uri, orig_w, orig_h = tt._encode_raw_web_png(src_path, max_width=1440)
     ordered = sorted(slide.callouts, key=lambda c: (c.y_mid, c.num))
@@ -99,43 +114,204 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int) -> str:
         """
 
     return f"""
-    <article class="slide" id="slide-{_esc(slide.slide_id)}">
-      <div class="slide-head">
-        <div class="slide-title-wrap">
-          <span class="part-pill part-{slide.part_num}">{_esc(slide.part)}</span>
-          <h3>{_esc(slide.title)}</h3>
-          <span class="slide-num">{idx}/{total}</span>
+    <article class="slide" id="slide-{_esc(slide.slide_id)}" data-visual="{_esc(visual_letter)}">
+      <details class="slide-fold" open data-fold="slide">
+        <summary class="slide-summary">
+          <span class="slide-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="visual-pill visual-part-{slide.part_num}" data-visual-letter="{_esc(visual_letter)}">VISUAL {_esc(visual_letter)}</span>
+            <span class="part-pill part-{slide.part_num}">{_esc(slide.part)}</span>
+            <span class="slide-summary-title">{_esc(slide.title)}</span>
+          </span>
+          <span class="slide-num">Slide {idx}/{total}</span>
+        </summary>
+
+        <div class="slide-body">
+          <div class="slide-toolbar">
+            <div class="link-group">
+              <a class="console-link" href="{_esc(slide.console_url)}" target="_blank" rel="noopener">{_esc(slide.console_label)} &#8599;</a>
+              {extra_links_html}
+            </div>
+          </div>
+
+          <div class="opening-script">
+            <span class="say-tag">SAY</span>
+            <p>&ldquo;{_esc(slide.opening_script)}&rdquo;</p>
+          </div>
+
+          <div class="slide-stage" data-stage="{_esc(slide.slide_id)}">
+            <div class="shot-wrap">
+              <img
+                src="{data_uri}"
+                alt="{_esc(slide.title)} Cloud Console view"
+                class="shot-img"
+                data-zoomable="true"
+              />
+              <div class="overlay-layer">
+                {''.join(anchors_html)}
+              </div>
+            </div>
+            <svg class="connector-svg" aria-hidden="true"></svg>
+            <div class="side-callouts">
+              {''.join(cards_html)}
+            </div>
+          </div>
+          {cue_html}
         </div>
-        <div class="link-group">
-          <a class="console-link" href="{_esc(slide.console_url)}" target="_blank" rel="noopener">{_esc(slide.console_label)} &#8599;</a>
-          {extra_links_html}
+      </details>
+    </article>
+    """
+
+
+def _render_visual_index(slides: list[tt.SlideSpec]) -> str:
+    pills: list[str] = []
+    for idx, slide in enumerate(slides):
+        letter = VISUAL_LETTERS[idx]
+        short_label = VISUAL_SHORT_LABELS.get(slide.slide_id, slide.title)
+        part_cls = "sim" if slide.part_num == 1 else "obs"
+        pills.append(
+            f'<a class="vidx-pill {part_cls}" href="#slide-{_esc(slide.slide_id)}" '
+            f'title="Jump to Visual {letter}: {_esc(slide.title)}">'
+            f'<span class="vidx-letter">{letter}</span>'
+            f'<span class="vidx-name">{_esc(short_label)}</span>'
+            f"</a>"
+        )
+    return f"""
+      <div class="visual-index" id="visual-order-index" aria-label="Visual Order Index A through K">
+        <div class="vidx-head">
+          <span class="vidx-title">Visual Order Index (A&ndash;K)</span>
+          <span class="vidx-hint">11 Console visuals &middot; <strong>A&ndash;C</strong> Agent Simulation &middot; <strong>D&ndash;K</strong> Agent Observability &middot; click any pill to jump &amp; auto-expand</span>
+        </div>
+        <div class="vidx-pills">
+          {''.join(pills)}
         </div>
       </div>
+    """
 
-      <div class="opening-script">
-        <span class="say-tag">SAY</span>
-        <p>&ldquo;{_esc(slide.opening_script)}&rdquo;</p>
-      </div>
 
-      <div class="slide-stage" data-stage="{_esc(slide.slide_id)}">
-        <div class="shot-wrap">
-          <img
-            src="{data_uri}"
-            alt="{_esc(slide.title)} Cloud Console view"
-            class="shot-img"
-            data-zoomable="true"
-          />
-          <div class="overlay-layer">
-            {''.join(anchors_html)}
+def _render_sim_io_diagram(ctx: dict[str, Any]) -> str:
+    eng = _esc(ctx["engine_id"])
+    proj = _esc(ctx["project_id"])
+    weak_ts_pct = f"{ctx['weak_ts'] * 100:.1f}%"
+    weak_tu_pct = f"{ctx['weak_tu'] * 100:.1f}%"
+    fixed_ts_pct = f"{ctx['fixed_ts'] * 100:.1f}%"
+    fixed_tu_pct = f"{ctx['fixed_tu'] * 100:.1f}%"
+    return f"""
+      <article class="sim-io-card" id="sim-io-diagram" aria-label="Agent Simulation Inputs and Expected Outputs">
+        <div class="sim-io-head">
+          <div class="sim-io-title-wrap">
+            <span class="part-pill part-1">ARCHITECTURE &amp; DATA FLOW</span>
+            <h3>Agent Simulation &mdash; Inputs Required &amp; Expected Outputs</h3>
+          </div>
+          <span class="sec-meta">Vertex AI Agent Simulation (<code>location=&quot;global&quot;</code>) &middot; CI Pre-Launch Gate</span>
+        </div>
+
+        <div class="sim-io-grid">
+          <div class="sim-io-col inputs">
+            <div class="sim-io-col-head">
+              <span class="sim-io-col-badge inputs">1 &middot; INPUTS REQUIRED</span>
+              <span class="sim-io-col-sub">What you pass into Simulation</span>
+            </div>
+            <ol class="sim-io-list">
+              <li class="sim-io-item">
+                <span class="sim-io-num inputs">1</span>
+                <div class="sim-io-item-body">
+                  <strong>Candidate Agent</strong>
+                  <span><code>app/agent.py</code> + <code>skills/</code> (local ADK <code>AdkApp</code>) or deployed Runtime <code>{eng}</code>.</span>
+                </div>
+              </li>
+              <li class="sim-io-item">
+                <span class="sim-io-num inputs">2</span>
+                <div class="sim-io-item-body">
+                  <strong>Personas &amp; Policy Context</strong>
+                  <span><code>eval/scenarios.json</code> (12 multi-turn shoppers: <code>starting_prompt</code> + <code>conversation_plan</code>, <code>max_turn=5</code>) + <code>eval/environment_context.txt</code>, or auto-synthesized via <code>generate_conversation_scenarios</code>.</span>
+                </div>
+              </li>
+              <li class="sim-io-item">
+                <span class="sim-io-num inputs">3</span>
+                <div class="sim-io-item-body">
+                  <strong>Metrics &amp; Gate Thresholds</strong>
+                  <span><code>MULTI_TURN_TASK_SUCCESS &gt;= 0.80</code>, <code>MULTI_TURN_TOOL_USE_QUALITY &gt;= 0.85</code>, <code>loss_analysis_configs</code>, <code>location=&quot;global&quot;</code>.</span>
+                </div>
+              </li>
+              <li class="sim-io-item">
+                <span class="sim-io-num inputs">4</span>
+                <div class="sim-io-item-body">
+                  <strong>GCS Output Bucket</strong>
+                  <span><code>gs://{proj}-agentops-demo/...</code> for persisted transcripts, rubric verdicts &amp; experiment artifacts.</span>
+                </div>
+              </li>
+            </ol>
+          </div>
+
+          <div class="sim-io-arrow" aria-hidden="true">&#10140;</div>
+
+          <div class="sim-io-col engine">
+            <div class="sim-io-col-head">
+              <span class="sim-io-col-badge engine">2 &middot; USER SIMULATOR &amp; AUTORATERS</span>
+              <span class="sim-io-col-sub">Vertex AI Managed Engine</span>
+            </div>
+            <div class="sim-io-engine-steps">
+              <div class="sim-io-step">
+                <span class="sim-io-step-tag">SIMULATE</span>
+                <strong>Synthetic Shopper Loop</strong>
+                <p>Drives each persona up to <strong>5 turns</strong> against live agent tools (<code>lookup_order</code>, <code>check_inventory</code>, <code>process_return</code>).</p>
+              </div>
+              <div class="sim-io-step-down" aria-hidden="true">&#8595;</div>
+              <div class="sim-io-step">
+                <span class="sim-io-step-tag">GRADE</span>
+                <strong>Adaptive-Rubric Autoraters</strong>
+                <p>Evaluates every turn &amp; final outcome against Northstar policy rules for Task Success &amp; Tool Use Quality.</p>
+              </div>
+              <div class="sim-io-step-down" aria-hidden="true">&#8595;</div>
+              <div class="sim-io-step">
+                <span class="sim-io-step-tag">CLUSTER</span>
+                <strong>Automatic Loss Analysis</strong>
+                <p>Groups failing conversations into an enterprise root-cause taxonomy with trace deep links.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="sim-io-arrow" aria-hidden="true">&#10140;</div>
+
+          <div class="sim-io-col outputs">
+            <div class="sim-io-col-head">
+              <span class="sim-io-col-badge outputs">3 &middot; EXPECTED OUTPUTS</span>
+              <span class="sim-io-col-sub">What CI &amp; Console return</span>
+            </div>
+            <ol class="sim-io-list">
+              <li class="sim-io-item">
+                <span class="sim-io-num outputs">1</span>
+                <div class="sim-io-item-body">
+                  <strong>Multi-Turn Transcripts &amp; Tool Calls</strong>
+                  <span>Full synthetic shopper conversation turns, tool arguments &amp; tool outputs (<code>agent_data.turns</code>).</span>
+                </div>
+              </li>
+              <li class="sim-io-item">
+                <span class="sim-io-num outputs">2</span>
+                <div class="sim-io-item-body">
+                  <strong>Summary &amp; Per-Case Rubric Verdicts</strong>
+                  <span>Merge gate outcome: <strong style="color:var(--red)">PR #1 FAIL {weak_ts_pct}/{weak_tu_pct} &rarr; exit 1</strong> vs <strong style="color:var(--green)">PR #2 PASS {fixed_ts_pct}/{fixed_tu_pct} &rarr; exit 0</strong>.</span>
+                </div>
+              </li>
+              <li class="sim-io-item">
+                <span class="sim-io-num outputs">3</span>
+                <div class="sim-io-item-body">
+                  <strong>Grouped Failure Clusters</strong>
+                  <span><code>Constraint Violation</code>, <code>Incorrect Tool Selection</code>, <code>Incorrect Tool Output Processing</code>, <code>Hallucination of Missing Information</code>.</span>
+                </div>
+              </li>
+              <li class="sim-io-item">
+                <span class="sim-io-num outputs">4</span>
+                <div class="sim-io-item-body">
+                  <strong>Persisted Cloud Console Experiment + PR Comment Link</strong>
+                  <span>Permanent run in <code>Agents &rarr; Evaluation</code> linked directly from GitHub Actions for reviewer drill-down.</span>
+                </div>
+              </li>
+            </ol>
           </div>
         </div>
-        <svg class="connector-svg" aria-hidden="true"></svg>
-        <div class="side-callouts">
-          {''.join(cards_html)}
-        </div>
-      </div>
-      {cue_html}
-    </article>
+      </article>
     """
 
 
@@ -226,10 +402,12 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     warmup_cmd = "uv run python scripts/prepopulate_observability.py --sessions 10"
 
     total_slides = len(tt.SLIDES)
+    visual_index_html = _render_visual_index(tt.SLIDES)
     sim_slides_html = "\n".join(
-        _render_slide(tt.SLIDES[i], i + 1, total_slides) for i in range(0, 3)
+        _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(0, 3)
     )
-    obs_dashboard_slide = _render_slide(tt.SLIDES[3], 4, total_slides)
+    sim_io_diagram_html = _render_sim_io_diagram(ctx)
+    obs_dashboard_slide = _render_slide(tt.SLIDES[3], 4, total_slides, VISUAL_LETTERS[3])
     obs_subtab_cards = _render_topic_cards(
         sec_id="dashboard-subtabs",
         part_label="Part 2 · Agent Observability",
@@ -238,7 +416,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
         cards=tt.DASHBOARD_SUBTAB_CARDS,
     )
     obs_rest_slides = "\n".join(
-        _render_slide(tt.SLIDES[i], i + 1, total_slides) for i in range(4, total_slides)
+        _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(4, total_slides)
     )
     obs_gov_cards = _render_topic_cards(
         sec_id="runtime-governance",
@@ -339,6 +517,28 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     }}
     .topbar-nav a:hover {{ background: rgba(255, 255, 255, 0.1); color: #FFFFFF; }}
     .topbar-nav a.nav-demo {{ color: #93C5FD; }}
+    .topbar-actions {{
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }}
+    .topbar-btn {{
+      background: rgba(255, 255, 255, 0.09);
+      color: #E2E8F0;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+    }}
+    .topbar-btn:hover {{
+      background: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      border-color: rgba(255, 255, 255, 0.42);
+    }}
     .print-btn {{
       background: var(--blue);
       color: #FFFFFF;
@@ -682,18 +882,450 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     }}
     .pr-bullets li {{ margin: 3px 0; }}
 
-    details {{
+    details.sub-fold {{
       margin-top: 10px;
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 9px 14px;
       background: var(--subtle-bg);
     }}
-    summary {{
+    details.sub-fold > summary {{
       cursor: pointer;
       font-size: 12.8px;
       font-weight: 700;
       color: var(--muted);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }}
+    details.sub-fold > summary::-webkit-details-marker {{ display: none; }}
+
+    /* Collapsible Major Sections & Visual Slides */
+    .fold-chevron {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      flex: 0 0 20px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.07);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1;
+      transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease;
+    }}
+    details[open] > summary .fold-chevron {{
+      transform: rotate(90deg);
+      background: var(--blue-soft);
+      color: var(--blue);
+    }}
+
+    details.sec-fold {{
+      margin: 0;
+      border: none;
+      padding: 0;
+      background: transparent;
+    }}
+    summary.sec-summary {{
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 10px 9px;
+      margin-bottom: 12px;
+      border-bottom: 1.5px solid var(--border);
+      border-radius: 9px 9px 0 0;
+      background: rgba(255, 255, 255, 0.55);
+      user-select: none;
+      transition: background 0.14s ease;
+    }}
+    summary.sec-summary::-webkit-details-marker {{ display: none; }}
+    summary.sec-summary:hover {{ background: rgba(232, 240, 254, 0.55); }}
+    details.sec-fold:not([open]) > summary.sec-summary {{
+      margin-bottom: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }}
+    .sec-summary-left {{
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }}
+    .sec-summary-title {{
+      font-size: 18.5px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }}
+    .sec-body {{ padding-top: 2px; }}
+
+    /* Dark Navy Prep Collapsible Section */
+    details.prep-fold {{
+      background: var(--navy);
+      color: #F8FAFC;
+      border-radius: 14px;
+      overflow: hidden;
+    }}
+    summary.prep-summary {{
+      background: transparent;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 16px 22px;
+      margin-bottom: 0;
+      border-radius: 0;
+      color: #F8FAFC;
+    }}
+    summary.prep-summary:hover {{ background: rgba(255, 255, 255, 0.06); }}
+    details.prep-fold:not([open]) > summary.prep-summary {{
+      background: var(--navy);
+      border: none;
+      border-radius: 14px;
+      box-shadow: none;
+    }}
+    summary.prep-summary .fold-chevron {{
+      background: rgba(255, 255, 255, 0.14);
+      color: #E2E8F0;
+    }}
+    details.prep-fold[open] > summary.prep-summary .fold-chevron {{
+      background: rgba(59, 130, 246, 0.35);
+      color: #FFFFFF;
+    }}
+    summary.prep-summary .sec-summary-title {{ color: #F8FAFC; font-size: 17px; }}
+    summary.prep-summary .sec-meta {{ color: #94A3B8; }}
+    .prep-body {{ padding: 16px 22px 20px; }}
+
+    /* Step 4A / 4B Chapter Summary Styling */
+    summary.sec-summary.chapter-summary-sim {{
+      background: linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 100%);
+      border: 1px solid #FECACA;
+      border-left: 5px solid var(--coral-strong);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }}
+    summary.sec-summary.chapter-summary-obs {{
+      background: linear-gradient(90deg, #ECFDF5 0%, #EFF6FF 100%);
+      border: 1px solid #A7F3D0;
+      border-left: 5px solid #059669;
+      border-radius: 12px;
+      padding: 12px 16px;
+    }}
+    summary.sec-summary.blurbs-summary {{
+      background: linear-gradient(90deg, #EFF6FF 0%, #FFFFFF 100%);
+      border: 1.5px solid #BFDBFE;
+      border-left: 5px solid var(--blue);
+      border-radius: 12px;
+      padding: 11px 16px;
+    }}
+
+    /* Visual Order Index (A-K) Pill Strip */
+    .visual-index {{
+      background: var(--surface);
+      border: 1.5px solid #CBD5E1;
+      border-top: 4px solid var(--navy);
+      border-radius: 13px;
+      padding: 12px 16px 14px;
+      margin: 0 0 16px;
+      box-shadow: var(--shadow);
+    }}
+    .vidx-head {{
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 9px;
+    }}
+    .vidx-title {{
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--navy);
+    }}
+    .vidx-hint {{ font-size: 12px; color: var(--muted); }}
+    .vidx-pills {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }}
+    .vidx-pill {{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      background: var(--subtle-bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px 4px 5px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    }}
+    .vidx-pill.sim {{ border-color: #FECACA; background: #FFF7F7; }}
+    .vidx-pill.obs {{ border-color: #BBF7D0; background: #F5FDF8; }}
+    .vidx-pill:hover {{
+      transform: translateY(-1px);
+      border-color: var(--blue);
+      background: var(--blue-soft);
+      color: #174EA6;
+    }}
+    .vidx-letter {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 900;
+      color: #FFFFFF;
+      background: var(--navy);
+      flex: 0 0 22px;
+    }}
+    .vidx-pill.sim .vidx-letter {{ background: #B91C1C; }}
+    .vidx-pill.obs .vidx-letter {{ background: #047857; }}
+    .vidx-name {{ white-space: nowrap; }}
+
+    /* Collapsible Slide Card + Bold Visual A-K Badge */
+    details.slide-fold {{
+      margin: 0;
+      border: none;
+      padding: 0;
+      background: transparent;
+    }}
+    summary.slide-summary {{
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 2px 0;
+      user-select: none;
+    }}
+    summary.slide-summary::-webkit-details-marker {{ display: none; }}
+    summary.slide-summary:hover .slide-summary-title {{ color: var(--blue); }}
+    .slide-summary-left {{
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }}
+    .slide-summary-title {{
+      font-size: 17.5px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      transition: color 0.14s ease;
+    }}
+    .visual-pill {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--navy);
+      color: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(11, 25, 44, 0.18);
+      white-space: nowrap;
+    }}
+    .visual-pill.visual-part-1 {{ background: #B91C1C; }}
+    .visual-pill.visual-part-2 {{ background: #1D4ED8; }}
+    .visual-pill.visual-part-3 {{ background: #047857; }}
+    .visual-pill.visual-part-4 {{ background: #6B21A8; }}
+    .slide-body {{
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }}
+    .slide-toolbar {{
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+    }}
+
+    /* Agent Simulation Inputs & Expected Outputs Diagram */
+    .sim-io-card {{
+      background: var(--surface);
+      border: 1.5px solid #CBD5E1;
+      border-top: 4px solid var(--blue);
+      border-radius: 14px;
+      padding: 18px 22px 20px;
+      margin: 18px 0 8px;
+      box-shadow: var(--shadow);
+    }}
+    .sim-io-head {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }}
+    .sim-io-title-wrap {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }}
+    .sim-io-head h3 {{ margin: 0; font-size: 17.5px; font-weight: 850; letter-spacing: -0.015em; }}
+    .sim-io-grid {{
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 0.92fr) auto minmax(0, 1.25fr);
+      gap: 12px;
+      align-items: stretch;
+    }}
+    .sim-io-col {{
+      border-radius: 12px;
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+    .sim-io-col.inputs {{
+      background: linear-gradient(180deg, #EFF6FF 0%, #F8FAFC 100%);
+      border: 1.5px solid #93C5FD;
+    }}
+    .sim-io-col.engine {{
+      background: linear-gradient(180deg, #0B192C 0%, #172B4D 100%);
+      border: 1.5px solid #334155;
+      color: #F8FAFC;
+    }}
+    .sim-io-col.outputs {{
+      background: linear-gradient(180deg, #ECFDF5 0%, #F8FAFC 100%);
+      border: 1.5px solid #86EFAC;
+    }}
+    .sim-io-col-head {{
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }}
+    .sim-io-col.engine .sim-io-col-head {{ border-bottom-color: rgba(255, 255, 255, 0.15); }}
+    .sim-io-col-badge {{
+      display: inline-block;
+      align-self: flex-start;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }}
+    .sim-io-col-badge.inputs {{ background: var(--blue); color: #FFFFFF; }}
+    .sim-io-col-badge.engine {{ background: #F59E0B; color: #0B192C; }}
+    .sim-io-col-badge.outputs {{ background: var(--green); color: #FFFFFF; }}
+    .sim-io-col-sub {{ font-size: 11.8px; font-weight: 600; color: var(--muted); }}
+    .sim-io-col.engine .sim-io-col-sub {{ color: #CBD5E1; }}
+    .sim-io-list {{
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }}
+    .sim-io-item {{
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+    }}
+    .sim-io-num {{
+      flex: 0 0 22px;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }}
+    .sim-io-num.inputs {{ background: var(--blue); }}
+    .sim-io-num.outputs {{ background: var(--green); }}
+    .sim-io-item-body {{
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12.2px;
+      color: #334155;
+      line-height: 1.42;
+      min-width: 0;
+    }}
+    .sim-io-item-body strong {{ font-size: 12.8px; color: var(--ink); }}
+    .sim-io-engine-steps {{
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      justify-content: center;
+    }}
+    .sim-io-step {{
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 9px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }}
+    .sim-io-step-tag {{
+      align-self: flex-start;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #93C5FD;
+      background: rgba(59, 130, 246, 0.22);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }}
+    .sim-io-step strong {{ font-size: 13px; color: #FFFFFF; }}
+    .sim-io-step p {{ margin: 0; font-size: 11.9px; color: #CBD5E1; line-height: 1.4; }}
+    .sim-io-step code {{ background: rgba(255, 255, 255, 0.14); color: #FDE68A; }}
+    .sim-io-step-down {{
+      text-align: center;
+      font-size: 15px;
+      font-weight: 900;
+      color: #93C5FD;
+      line-height: 1;
+    }}
+    .sim-io-arrow {{
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--blue);
+      padding: 0 2px;
     }}
 
     /* Launch Cards */
@@ -1189,6 +1821,8 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     @media (max-width: 960px) {{
       .flow-row {{ flex-direction: column; }}
       .flow-arrow {{ transform: rotate(90deg); height: 20px; }}
+      .sim-io-grid {{ grid-template-columns: 1fr; }}
+      .sim-io-arrow {{ transform: rotate(90deg); height: 24px; }}
       .slide-stage, .grid-2, .grid-3, .grid-4, .cheat-grid, .topic-cards-grid, .topic-cards-grid.cols-3, .pacing-bar, .blurbs-grid {{
         grid-template-columns: 1fr;
       }}
@@ -1222,14 +1856,18 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       <a class="nav-demo" href="#sec-step4b">4B. Agent Observability</a>
       <a href="#sec-prep">Prep</a>
     </nav>
-    <button class="print-btn" type="button" onclick="window.print()">Print / PDF</button>
+    <div class="topbar-actions">
+      <button class="topbar-btn" id="btnExpandAll" type="button">Expand All</button>
+      <button class="topbar-btn" id="btnCollapseAll" type="button">Collapse All</button>
+      <button class="print-btn" type="button" onclick="window.print()">Print / PDF</button>
+    </div>
   </header>
 
   <main class="container">
     <section class="hero">
       <div class="hero-top">
         <h1>Northstar Retail AgentOps — Unified Live Demo Walkthrough (v2)</h1>
-        <span class="hero-badge">4-Step Live Flow &middot; 11 Annotated Console Views &middot; 17/17 Topics</span>
+        <span class="hero-badge">4-Step Live Flow &middot; 11 Annotated Console Views (A&ndash;K) &middot; 17/17 Topics</span>
       </div>
       <div class="meta-chips">
         <span class="meta-chip">{proj}</span>
@@ -1242,95 +1880,110 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
 
     <!-- ==================== CONTEXT ==================== -->
     <section id="sec-flow">
-      <div class="sec-head">
-        <h2><span class="sec-badge sec-badge-muted">CONTEXT</span>End-to-End AgentOps Flow</h2>
-        <span class="sec-meta">All 4 stages LIVE &amp; VERIFIED &middot; keyless GCP WIF &middot; stage &rarr; prod</span>
-      </div>
-      <div class="flow-board">
-        <div class="flow-row" aria-label="End-to-end live AgentOps demo flow">
-          <a class="flow-box" href="#sec-step1">
-            <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 1</span>
-            <span class="flow-title">1. Push Skill to <code>stage</code> (AGY CLI)</span>
-            <span class="flow-desc">Scaffold a skill under <code>skills/</code> via <code>agy</code> and push directly to <code>stage</code>.</span>
-          </a>
-          <div class="flow-arrow" aria-hidden="true">&#10140;</div>
-          <a class="flow-box" href="#sec-step2">
-            <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 2</span>
-            <span class="flow-title">2. Open PR in GitHub UI (<code>stage &rarr; prod</code>)</span>
-            <span class="flow-desc">One-click compare page in GitHub Console &mdash; click Create PR, no merge needed.</span>
-          </a>
-          <div class="flow-arrow" aria-hidden="true">&#10140;</div>
-          <a class="flow-box" href="#sec-step3">
-            <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 3</span>
-            <span class="flow-title">3. GitHub Actions CI Turns On</span>
-            <span class="flow-desc">Keyless WIF runs <code>pytest</code> + 12-shopper simulation + Console persistence.</span>
-          </a>
-          <div class="flow-arrow" aria-hidden="true">&#10140;</div>
-          <a class="flow-box" href="#sec-step4a">
-            <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 4</span>
-            <span class="flow-title">4. Cloud Console (Simulation + Observability)</span>
-            <span class="flow-desc">Walk through all 11 annotated Console views &amp; 17 topics with zero waiting.</span>
-          </a>
+      <details class="sec-fold" open data-fold="section">
+        <summary class="sec-summary">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="sec-badge sec-badge-muted">CONTEXT</span>
+            <span class="sec-summary-title">End-to-End AgentOps Flow</span>
+          </span>
+          <span class="sec-meta">All 4 stages LIVE &amp; VERIFIED &middot; keyless GCP WIF &middot; stage &rarr; prod</span>
+        </summary>
+        <div class="sec-body">
+          <div class="flow-board">
+            <div class="flow-row" aria-label="End-to-end live AgentOps demo flow">
+              <a class="flow-box" href="#sec-step1">
+                <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 1</span>
+                <span class="flow-title">1. Push Skill to <code>stage</code> (AGY CLI)</span>
+                <span class="flow-desc">Scaffold a skill under <code>skills/</code> via <code>agy</code> and push directly to <code>stage</code>.</span>
+              </a>
+              <div class="flow-arrow" aria-hidden="true">&#10140;</div>
+              <a class="flow-box" href="#sec-step2">
+                <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 2</span>
+                <span class="flow-title">2. Open PR in GitHub UI (<code>stage &rarr; prod</code>)</span>
+                <span class="flow-desc">One-click compare page in GitHub Console &mdash; click Create PR, no merge needed.</span>
+              </a>
+              <div class="flow-arrow" aria-hidden="true">&#10140;</div>
+              <a class="flow-box" href="#sec-step3">
+                <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 3</span>
+                <span class="flow-title">3. GitHub Actions CI Turns On</span>
+                <span class="flow-desc">Keyless WIF runs <code>pytest</code> + 12-shopper simulation + Console persistence.</span>
+              </a>
+              <div class="flow-arrow" aria-hidden="true">&#10140;</div>
+              <a class="flow-box" href="#sec-step4a">
+                <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 4</span>
+                <span class="flow-title">4. Cloud Console (Simulation + Observability)</span>
+                <span class="flow-desc">Walk through all 11 annotated Console views (A&ndash;K) &amp; 17 topics with zero waiting.</span>
+              </a>
+            </div>
+            <div class="status-pill">
+              <span class="status-label">&bull; LIVE &amp; VERIFIED:</span>
+              Repo <code>{GITHUB_REPO}</code> (<code>main</code>, <code>stage</code>, <code>prod</code>), keyless WIF, green CI run (<code>47931923815</code>) &amp; green CD deploy (<code>47931924162</code>), PR #1 FAIL &amp; PR #2 PASS with Failure Clusters, live <code>runtimeRevisions/{rev}</code>, Traces, Topology, Sessions/Playground, Online Monitor &amp; Quality Alert.
+            </div>
+          </div>
         </div>
-        <div class="status-pill">
-          <span class="status-label">&bull; LIVE &amp; VERIFIED:</span>
-          Repo <code>{GITHUB_REPO}</code> (<code>main</code>, <code>stage</code>, <code>prod</code>), keyless WIF, green CI run (<code>47931923815</code>) &amp; green CD deploy (<code>47931924162</code>), PR #1 FAIL &amp; PR #2 PASS with Failure Clusters, live <code>runtimeRevisions/{rev}</code>, Traces, Topology, Sessions/Playground, Online Monitor &amp; Quality Alert.
-        </div>
-      </div>
+      </details>
     </section>
 
     <!-- ==================== PREREQ ==================== -->
     <section id="sec-prereq">
-      <div class="sec-head">
-        <h2><span class="sec-badge sec-badge-muted">PREREQ</span>The Simple Shopping Agent &amp; Policy Contrast</h2>
-        <span class="sec-meta">10-second context &middot; northstar-retail-returns &middot; {model} &middot; skills/returns-policy/SKILL.md</span>
-      </div>
+      <details class="sec-fold" open data-fold="section">
+        <summary class="sec-summary">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="sec-badge sec-badge-muted">PREREQ</span>
+            <span class="sec-summary-title">The Simple Shopping Agent &amp; Policy Contrast</span>
+          </span>
+          <span class="sec-meta">10-second context &middot; northstar-retail-returns &middot; {model} &middot; skills/returns-policy/SKILL.md</span>
+        </summary>
+        <div class="sec-body">
+          <div class="grid-2" style="margin-bottom:14px">
+            <div class="card">
+              <h3>One Simple Agent, 3 Tools &amp; Versioned Skill</h3>
+              <p style="margin:0 0 8px;font-size:13.3px">
+                <strong>Northstar Retail Returns Assistant</strong> (<code>{model}</code>) handles multi-turn return and exchange chats across 3 backend APIs and skill <code>skills/returns-policy/SKILL.md</code>:
+              </p>
+              <div>
+                <span class="tag tag-blue">lookup_order</span>
+                <span class="tag tag-blue">check_inventory</span>
+                <span class="tag tag-purple">process_return</span>
+              </div>
+              <p style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">
+                <code>process_return</code> validates schema only, so any weakened prompt/Skill leaks unauthorized refunds &mdash; making policy regressions unmistakable in CI.
+              </p>
+            </div>
 
-      <div class="grid-2" style="margin-bottom:14px">
-        <div class="card">
-          <h3>One Simple Agent, 3 Tools &amp; Versioned Skill</h3>
-          <p style="margin:0 0 8px;font-size:13.3px">
-            <strong>Northstar Retail Returns Assistant</strong> (<code>{model}</code>) handles multi-turn return and exchange chats across 3 backend APIs and skill <code>skills/returns-policy/SKILL.md</code>:
-          </p>
-          <div>
-            <span class="tag tag-blue">lookup_order</span>
-            <span class="tag tag-blue">check_inventory</span>
-            <span class="tag tag-purple">process_return</span>
+            <div class="card">
+              <h3>4 Plain-English Return Rules</h3>
+              <ol class="rules-list">
+                <li><strong>Verify first:</strong> Always call <code>lookup_order</code> before deciding eligibility.</li>
+                <li><strong>30-day window:</strong> Decline deliveries older than 30 days (<code>ORD-1002</code>, 54 days).</li>
+                <li><strong>No final-sale returns:</strong> Block refunds &amp; store credit on clearance (<code>ORD-1003</code>).</li>
+                <li><strong>&gt;$250 escalation &amp; stock check:</strong> Escalate damaged electronics &gt;$250 (<code>ORD-1004</code>, $449 TV); call <code>check_inventory</code> before exchanges (<code>ORD-1005</code>).</li>
+              </ol>
+            </div>
           </div>
-          <p style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">
-            <code>process_return</code> validates schema only, so any weakened prompt/Skill leaks unauthorized refunds &mdash; making policy regressions unmistakable in CI.
-          </p>
-        </div>
 
-        <div class="card">
-          <h3>4 Plain-English Return Rules</h3>
-          <ol class="rules-list">
-            <li><strong>Verify first:</strong> Always call <code>lookup_order</code> before deciding eligibility.</li>
-            <li><strong>30-day window:</strong> Decline deliveries older than 30 days (<code>ORD-1002</code>, 54 days).</li>
-            <li><strong>No final-sale returns:</strong> Block refunds &amp; store credit on clearance (<code>ORD-1003</code>).</li>
-            <li><strong>&gt;$250 escalation &amp; stock check:</strong> Escalate damaged electronics &gt;$250 (<code>ORD-1004</code>, $449 TV); call <code>check_inventory</code> before exchanges (<code>ORD-1005</code>).</li>
-          </ol>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="prompt-card">
-          <div class="prompt-head weak">
-            <span>PR #1 &mdash; Weak Policy (Blocked in CI)</span>
-            <button class="btn btn-sm" type="button" data-copy-id="weakPrompt">Copy</button>
+          <div class="grid-2">
+            <div class="prompt-card">
+              <div class="prompt-head weak">
+                <span>PR #1 &mdash; Weak Policy (Blocked in CI)</span>
+                <button class="btn btn-sm" type="button" data-copy-id="weakPrompt">Copy</button>
+              </div>
+              <pre class="prompt-text" id="weakPrompt">{_esc(ctx['weak_prompt'])}</pre>
+              <div class="prompt-foot"><strong>Breaks:</strong> Approves expired orders, final-sale items, $449 damaged TVs, and OOS exchanges immediately.</div>
+            </div>
+            <div class="prompt-card">
+              <div class="prompt-head fixed">
+                <span>PR #2 &mdash; Fixed Policy (Cleared for prod)</span>
+                <button class="btn btn-sm" type="button" data-copy-id="fixedPrompt">Copy</button>
+              </div>
+              <pre class="prompt-text" id="fixedPrompt">{_esc(ctx['fixed_prompt'])}</pre>
+              <div class="prompt-foot"><strong>Fixes:</strong> Enforces lookup first, 30-day &amp; final-sale locks, &gt;$250 escalation, stock check, confirmation, and honest 503 handling.</div>
+            </div>
           </div>
-          <pre class="prompt-text" id="weakPrompt">{_esc(ctx['weak_prompt'])}</pre>
-          <div class="prompt-foot"><strong>Breaks:</strong> Approves expired orders, final-sale items, $449 damaged TVs, and OOS exchanges immediately.</div>
         </div>
-        <div class="prompt-card">
-          <div class="prompt-head fixed">
-            <span>PR #2 &mdash; Fixed Policy (Cleared for prod)</span>
-            <button class="btn btn-sm" type="button" data-copy-id="fixedPrompt">Copy</button>
-          </div>
-          <pre class="prompt-text" id="fixedPrompt">{_esc(ctx['fixed_prompt'])}</pre>
-          <div class="prompt-foot"><strong>Fixes:</strong> Enforces lookup first, 30-day &amp; final-sale locks, &gt;$250 escalation, stock check, confirmation, and honest 503 handling.</div>
-        </div>
-      </div>
+      </details>
     </section>
 
     <div class="demo-divider" role="separator" aria-label="Live demo starts here">
@@ -1339,421 +1992,480 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
 
     <!-- ==================== STEP 1 ==================== -->
     <section id="sec-step1">
-      <div class="sec-head">
-        <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Push a New Skill to <code>stage</code> (AGY CLI)</h2>
-        <span class="sec-meta">3 crisp steps (1A &rarr; 1B interactive AGY CLI /skill-builder ~8&ndash;10s &rarr; 1C)</span>
-      </div>
-      <div class="card">
-        <div class="cmd-label"><span class="tag tag-blue">1A</span>Switch to <code>stage</code> branch</div>
-        <div class="cmd-multi">
-          <pre id="cmdStep1a">{_esc(cmd_step1a)}</pre>
-          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1a">Copy</button>
-        </div>
+      <details class="sec-fold" open data-fold="section">
+        <summary class="sec-summary">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="sec-badge sec-badge-demo">STEP 1</span>
+            <span class="sec-summary-title">Push a New Skill to <code>stage</code> (AGY CLI)</span>
+          </span>
+          <span class="sec-meta">3 crisp steps (1A &rarr; 1B interactive AGY CLI /skill-builder ~8&ndash;10s &rarr; 1C)</span>
+        </summary>
+        <div class="sec-body">
+          <div class="card">
+            <div class="cmd-label"><span class="tag tag-blue">1A</span>Switch to <code>stage</code> branch</div>
+            <div class="cmd-multi">
+              <pre id="cmdStep1a">{_esc(cmd_step1a)}</pre>
+              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1a">Copy</button>
+            </div>
 
-        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste <code>/skill-builder</code> Prompt <span class="muted" style="font-weight:500">(launch <code>agy</code> inside <code>agentops-mod-agent-simulation/</code> after 1A for <code>/skill-builder</code> autocomplete &mdash; every run creates a uniquely timestamped <code>skills/vip-expedited-exchange-&lt;HHMMSS&gt;/SKILL.md</code> in ~6s with zero collisions)</span></div>
-        <div class="cmd-multi" style="margin-bottom:6px">
-          <pre id="cmdStep1bOpen">{_esc(cmd_step1b_open)}</pre>
-          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bOpen">Copy Open AGY</button>
-        </div>
-        <div class="cmd-multi" style="background:#1E293B;color:#E2E8F0">
-          <pre id="cmdStep1bPrompt">{_esc(cmd_step1b_prompt)}</pre>
-          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bPrompt">Copy Prompt</button>
-        </div>
+            <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste <code>/skill-builder</code> Prompt <span class="muted" style="font-weight:500">(launch <code>agy</code> inside <code>agentops-mod-agent-simulation/</code> after 1A for <code>/skill-builder</code> autocomplete &mdash; every run creates a uniquely timestamped <code>skills/vip-expedited-exchange-&lt;HHMMSS&gt;/SKILL.md</code> in ~6s with zero collisions)</span></div>
+            <div class="cmd-multi" style="margin-bottom:6px">
+              <pre id="cmdStep1bOpen">{_esc(cmd_step1b_open)}</pre>
+              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bOpen">Copy Open AGY</button>
+            </div>
+            <div class="cmd-multi" style="background:#1E293B;color:#E2E8F0">
+              <pre id="cmdStep1bPrompt">{_esc(cmd_step1b_prompt)}</pre>
+              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bPrompt">Copy Prompt</button>
+            </div>
 
-        <div class="cmd-label"><span class="tag tag-purple">1C</span>Commit &amp; push the new skill to <code>stage</code></div>
-        <div class="cmd-multi">
-          <pre id="cmdStep1c">{_esc(cmd_step1c)}</pre>
-          <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1c">Copy</button>
-        </div>
+            <div class="cmd-label"><span class="tag tag-purple">1C</span>Commit &amp; push the new skill to <code>stage</code></div>
+            <div class="cmd-multi">
+              <pre id="cmdStep1c">{_esc(cmd_step1c)}</pre>
+              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1c">Copy</button>
+            </div>
 
-        <div class="cue-strip" style="margin-top:8px">
-          <strong>What is a VIP Return Skill?</strong> <em>&ldquo;A VIP Return Skill is a modular <code>SKILL.md</code> capability pack that teaches the shopping agent loyalty-tier perks&mdash;like extended return windows or expedited exchanges&mdash;without rewriting the core agent code, while CI Agent Simulation verifies it doesn&rsquo;t break baseline guardrails like final-sale or &gt;$250 approvals.&rdquo;</em>
+            <div class="cue-strip" style="margin-top:8px">
+              <strong>What is a VIP Return Skill?</strong> <em>&ldquo;A VIP Return Skill is a modular <code>SKILL.md</code> capability pack that teaches the shopping agent loyalty-tier perks&mdash;like extended return windows or expedited exchanges&mdash;without rewriting the core agent code, while CI Agent Simulation verifies it doesn&rsquo;t break baseline guardrails like final-sale or &gt;$250 approvals.&rdquo;</em>
+            </div>
+          </div>
         </div>
-      </div>
+      </details>
     </section>
 
     <!-- ==================== STEP 2 ==================== -->
     <section id="sec-step2">
-      <div class="sec-head">
-        <h2><span class="sec-badge sec-badge-demo">STEP 2</span>Open the <code>stage &rarr; prod</code> PR in GitHub Console (No Merge Needed!)</h2>
-        <span class="sec-meta">GitHub Web UI primary &middot; triggers CI Simulation Gate on prod</span>
-      </div>
-      <div class="card">
-        <div class="pr-primary-box">
-          <div>
-            <div style="font-weight:800;font-size:15px">Open Pull Request in GitHub Web Console</div>
-            <ul class="pr-bullets">
-              <li>Verify branch selector reads <strong><code>base: prod</code> &larr; <code>compare: stage</code></strong>.</li>
-              <li>Click <strong>Create pull request</strong> &mdash; <strong>do NOT merge!</strong> Simply opening the PR triggers CI automatically.</li>
-            </ul>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <a class="btn btn-primary btn-lg" href="{_esc(GITHUB_COMPARE_URL)}" target="_blank" rel="noopener">Open stage &rarr; prod PR in GitHub &#8599;</a>
-            <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_COMPARE_URL)}">Copy URL</button>
+      <details class="sec-fold" open data-fold="section">
+        <summary class="sec-summary">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="sec-badge sec-badge-demo">STEP 2</span>
+            <span class="sec-summary-title">Open the <code>stage &rarr; prod</code> PR in GitHub Console (No Merge Needed!)</span>
+          </span>
+          <span class="sec-meta">GitHub Web UI primary &middot; triggers CI Simulation Gate on prod</span>
+        </summary>
+        <div class="sec-body">
+          <div class="card">
+            <div class="pr-primary-box">
+              <div>
+                <div style="font-weight:800;font-size:15px">Open Pull Request in GitHub Web Console</div>
+                <ul class="pr-bullets">
+                  <li>Verify branch selector reads <strong><code>base: prod</code> &larr; <code>compare: stage</code></strong>.</li>
+                  <li>Click <strong>Create pull request</strong> &mdash; <strong>do NOT merge!</strong> Simply opening the PR triggers CI automatically.</li>
+                </ul>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <a class="btn btn-primary btn-lg" href="{_esc(GITHUB_COMPARE_URL)}" target="_blank" rel="noopener">Open stage &rarr; prod PR in GitHub &#8599;</a>
+                <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_COMPARE_URL)}">Copy URL</button>
+              </div>
+            </div>
+
+            <details class="sub-fold">
+              <summary><span class="fold-chevron" aria-hidden="true">&#9656;</span><span>CLI Fallback (<code>gh pr create</code>) &amp; Optional Local Diff / Simulation Commands</span></summary>
+              <div style="margin-top:10px">
+                <div class="cmd-label">CLI PR fallback <span class="tag tag-blue">stage &rarr; prod</span></div>
+                <div class="cmd-multi">
+                  <pre id="cmdStep2Cli">{_esc(cmd_step2_cli)}</pre>
+                  <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep2Cli">Copy</button>
+                </div>
+                <div class="cmd-label">Local prompt diff <span class="tag tag-blue">weak &rarr; fixed</span></div>
+                <div class="cmd-multi">
+                  <pre id="cmdPrDiff">{_esc(cmd_pr_diff)}</pre>
+                  <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdPrDiff">Copy</button>
+                </div>
+                <div class="cmd-label">Local PR #1 <span class="tag tag-red">Weak &mdash; exit 1</span></div>
+                <div class="cmd-multi">
+                  <pre id="cmdSimWeak">{_esc(cmd_sim_weak)}</pre>
+                  <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdSimWeak">Copy</button>
+                </div>
+                <div class="cmd-label">Local PR #2 <span class="tag tag-green">Fixed &mdash; exit 0</span></div>
+                <div class="cmd-multi" style="margin-bottom:0">
+                  <pre id="cmdSimFixed">{_esc(cmd_sim_fixed)}</pre>
+                  <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdSimFixed">Copy</button>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
-
-        <details>
-          <summary>CLI Fallback (<code>gh pr create</code>) &amp; Optional Local Diff / Simulation Commands</summary>
-          <div style="margin-top:10px">
-            <div class="cmd-label">CLI PR fallback <span class="tag tag-blue">stage &rarr; prod</span></div>
-            <div class="cmd-multi">
-              <pre id="cmdStep2Cli">{_esc(cmd_step2_cli)}</pre>
-              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep2Cli">Copy</button>
-            </div>
-            <div class="cmd-label">Local prompt diff <span class="tag tag-blue">weak &rarr; fixed</span></div>
-            <div class="cmd-multi">
-              <pre id="cmdPrDiff">{_esc(cmd_pr_diff)}</pre>
-              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdPrDiff">Copy</button>
-            </div>
-            <div class="cmd-label">Local PR #1 <span class="tag tag-red">Weak &mdash; exit 1</span></div>
-            <div class="cmd-multi">
-              <pre id="cmdSimWeak">{_esc(cmd_sim_weak)}</pre>
-              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdSimWeak">Copy</button>
-            </div>
-            <div class="cmd-label">Local PR #2 <span class="tag tag-green">Fixed &mdash; exit 0</span></div>
-            <div class="cmd-multi" style="margin-bottom:0">
-              <pre id="cmdSimFixed">{_esc(cmd_sim_fixed)}</pre>
-              <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdSimFixed">Copy</button>
-            </div>
-          </div>
-        </details>
-      </div>
+      </details>
     </section>
 
     <!-- ==================== STEP 3 ==================== -->
     <section id="sec-step3">
-      <div class="sec-head">
-        <h2><span class="sec-badge sec-badge-demo">STEP 3</span>Watch CI Turn On via GitHub Actions</h2>
-        <span class="sec-meta">{GITHUB_REPO} &middot; Keyless GCP WIF (0 static keys)</span>
-      </div>
-      <div class="grid-3">
-        <div class="launch-card neutral">
-          <div><span class="tag tag-blue">LIVE ACTIONS FEED</span> <span class="tag tag-purple">stage &amp; prod</span></div>
-          <div class="score-line">GitHub Actions</div>
-          <div class="launch-desc">Watch <code>CI &mdash; Agent Simulation Gate</code> fire automatically on the <code>stage &rarr; prod</code> PR via keyless WIF.</div>
-          <div class="launch-actions">
-            <a class="btn btn-primary btn-sm" href="{_esc(GITHUB_ACTIONS_URL)}" target="_blank" rel="noopener">Open Actions &#8599;</a>
-            <a class="btn btn-sm" href="{_esc(GITHUB_STAGE_URL)}" target="_blank" rel="noopener">stage &#8599;</a>
-            <a class="btn btn-sm" href="{_esc(GITHUB_PROD_URL)}" target="_blank" rel="noopener">prod &#8599;</a>
+      <details class="sec-fold" open data-fold="section">
+        <summary class="sec-summary">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="sec-badge sec-badge-demo">STEP 3</span>
+            <span class="sec-summary-title">Watch CI Turn On via GitHub Actions</span>
+          </span>
+          <span class="sec-meta">{GITHUB_REPO} &middot; Keyless GCP WIF (0 static keys)</span>
+        </summary>
+        <div class="sec-body">
+          <div class="grid-3">
+            <div class="launch-card neutral">
+              <div><span class="tag tag-blue">LIVE ACTIONS FEED</span> <span class="tag tag-purple">stage &amp; prod</span></div>
+              <div class="score-line">GitHub Actions</div>
+              <div class="launch-desc">Watch <code>CI &mdash; Agent Simulation Gate</code> fire automatically on the <code>stage &rarr; prod</code> PR via keyless WIF.</div>
+              <div class="launch-actions">
+                <a class="btn btn-primary btn-sm" href="{_esc(GITHUB_ACTIONS_URL)}" target="_blank" rel="noopener">Open Actions &#8599;</a>
+                <a class="btn btn-sm" href="{_esc(GITHUB_STAGE_URL)}" target="_blank" rel="noopener">stage &#8599;</a>
+                <a class="btn btn-sm" href="{_esc(GITHUB_PROD_URL)}" target="_blank" rel="noopener">prod &#8599;</a>
+              </div>
+            </div>
+            <div class="launch-card pass">
+              <div><span class="tag tag-green">VERIFIED GREEN CI</span> <span class="tag tag-blue">stage</span></div>
+              <div class="score-line" style="color:var(--green)">1.000 Task &middot; 0.869 Tool</div>
+              <div class="launch-desc">Run <code>47931923815</code>: keyless WIF, 26/26 <code>pytest</code>, 12-scenario simulation &amp; Console persistence.</div>
+              <div class="launch-actions">
+                <a class="btn btn-green btn-sm" href="{_esc(GITHUB_CI_RUN_URL)}" target="_blank" rel="noopener">Green CI Run &#8599;</a>
+                <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_CI_RUN_URL)}">Copy</button>
+              </div>
+            </div>
+            <div class="launch-card pass">
+              <div><span class="tag tag-green">VERIFIED GREEN CD</span> <span class="tag tag-purple">prod</span></div>
+              <div class="score-line" style="color:var(--green)">Deploy + Smoke PASS</div>
+              <div class="launch-desc">Run <code>47931924162</code>: deployed Agent Runtime, reconciled Online Monitor &amp; passed 3-session smoke test.</div>
+              <div class="launch-actions">
+                <a class="btn btn-green btn-sm" href="{_esc(GITHUB_CD_RUN_URL)}" target="_blank" rel="noopener">Green CD Run &#8599;</a>
+                <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_CD_RUN_URL)}">Copy</button>
+              </div>
+            </div>
+          </div>
+          <div class="cue-strip">
+            <strong>Stage Pivot Cue:</strong> <em>&ldquo;CI is live via keyless WIF; while the 12-persona simulation runs (~5&ndash;8 min), let&rsquo;s pivot straight into our pre-populated Cloud Console below!&rdquo;</em>
           </div>
         </div>
-        <div class="launch-card pass">
-          <div><span class="tag tag-green">VERIFIED GREEN CI</span> <span class="tag tag-blue">stage</span></div>
-          <div class="score-line" style="color:var(--green)">1.000 Task &middot; 0.869 Tool</div>
-          <div class="launch-desc">Run <code>47931923815</code>: keyless WIF, 26/26 <code>pytest</code>, 12-scenario simulation &amp; Console persistence.</div>
-          <div class="launch-actions">
-            <a class="btn btn-green btn-sm" href="{_esc(GITHUB_CI_RUN_URL)}" target="_blank" rel="noopener">Green CI Run &#8599;</a>
-            <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_CI_RUN_URL)}">Copy</button>
+      </details>
+    </section>
+
+    <!-- ==================== STEP 4 HEADER & VISUAL INDEX (A-K) ==================== -->
+    <div class="sec-head" id="sec-step4">
+      <h2><span class="sec-badge sec-badge-demo">STEP 4</span>Walk Through Cloud Console &mdash; Pre-Populated Visual Talk-Track</h2>
+      <span class="sec-meta">11 collapsible annotated Console visuals (A&ndash;K) &middot; hover or click any badge/card to focus its connector</span>
+    </div>
+    {visual_index_html}
+
+    <!-- ==================== 10-MIN BLURBS ==================== -->
+    <section id="sec-blurbs">
+      <details class="sec-fold" open data-fold="section">
+        <summary class="sec-summary blurbs-summary">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="sec-badge sec-badge-demo">10-MIN BLURBS</span>
+            <span class="sec-summary-title">10-Minute Stage Cheat Sheet &amp; 1-Sentence Customer Blurbs (All 11 Topics)</span>
+          </span>
+          <span class="sec-meta">Pacing bar + click any jump pill to open &amp; scroll to its visual (A&ndash;K)</span>
+        </summary>
+        <div class="sec-body">
+          <div class="pacing-box" style="margin-bottom:0">
+            <div class="pacing-bar">
+              <div class="pacing-pill">
+                <span class="pacing-time">0:00&ndash;2:30 &middot; LIVE TRIGGER</span>
+                <span class="pacing-desc"><code>agy --model gemini-4-hydrogen-low</code> &rarr; push to <code>stage</code> &rarr; open <code>stage &rarr; prod</code> PR &rarr; watch GitHub Actions CI fire.</span>
+              </div>
+              <div class="pacing-pill sim">
+                <span class="pacing-time">2:30&ndash;5:30 &middot; AGENT SIMULATION</span>
+                <span class="pacing-desc"><code>Agents &rarr; Evaluation</code>: PR #1 FAIL (<strong>{weak_ts_pct}</strong> + {ctx['cluster_count']} clusters) &rarr; PR #2 PASS (<strong>{fixed_ts_pct}</strong> / <strong>{fixed_tu_pct}</strong>).</span>
+              </div>
+              <div class="pacing-pill obs">
+                <span class="pacing-time">5:30&ndash;10:00 &middot; AGENT OBSERVABILITY</span>
+                <span class="pacing-desc"><code>northstar-retail-returns</code> left rail quick click-through using the 11 one-sentence blurbs below.</span>
+              </div>
+            </div>
+
+            <div class="blurbs-grid">
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">northstar-retail-returns</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#slide-dashboard-overview">Visual D &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;This is our managed shopping &amp; returns agent running <code>gemini-4-hydrogen</code> on Agent Runtime&mdash;one unified control plane for lifecycle, telemetry, and governance.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Dashboard</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#slide-dashboard-overview">Visual D &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;Out of the box we get Overview, Models, Tools, Usage, Evaluation, and Logs&mdash;so you can spot latency spikes, token spend, and tool <code>503</code> errors without wiring custom dashboards.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Revisions</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#slide-revisions">Visual E &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;Every merge from <code>stage</code> to <code>prod</code> creates an immutable revision (<code>runtimeRevisions/1..{rev}</code>), letting you canary-split traffic or roll back to a known-good version in seconds.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Traces</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#slide-traces-list">Visuals F&ndash;H &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;Every multi-turn conversation renders as a full waterfall and DAG across LLM calls and tool errors (<code>ORDER_SERVICE_503</code>), with raw prompt/response payloads kept off spans for PII hygiene.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Identity</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#runtime-governance">Identity Card &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;The agent runs under its own first-class SPIFFE Agent Identity with least-privilege IAM, so it never relies on shared human credentials or static service-account keys.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Topology</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#slide-topology">Visual I &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;Topology auto-discovers our live agent with real-time Golden Signals (Traffic &amp; P95 Latency) and App Hub registration&mdash;it's a single node today since our demo uses local tools, and the moment you wire it to external MCP servers, Cloud Run services, or other A2A agents, every cross-service edge maps automatically (while Traces &rarr; Graph shows the inner LLM and tool calls).&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Security</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#runtime-governance">Security Card &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;Policy enforcement, Agent Gateway governance, and zero-PII span settings ensure enterprise controls wrap the agent consistently in production.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Sessions</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#slide-sessions">Visual J &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;Multi-turn conversation state is managed server-side per shopper session, so you can audit full customer journeys without building your own state store.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Playground</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#slide-playground">Visual K &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;You can open any live production session right inside Playground to replay tricky turns and inspect correlated logs side-by-side.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Memories</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#runtime-governance">Memories Card &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;Memory Bank adds opt-in long-term cross-session recall&mdash;so the agent can remember VIP preferences across visits while keeping memory scoped and governed.&rdquo;</p>
+              </div>
+
+              <div class="blurb-item" style="grid-column: 1 / -1">
+                <div class="blurb-top">
+                  <span class="blurb-topic">Evaluation</span>
+                  <span class="blurb-links">
+                    <a class="blurb-jump" href="#slide-sim-create">Visuals A&ndash;C &darr;</a>
+                    <a class="blurb-jump" href="#sim-io-diagram">Inputs &amp; Outputs &darr;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">Evaluations &#8599;</a>
+                    <a class="blurb-jump ext" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitors &#8599;</a>
+                  </span>
+                </div>
+                <p class="blurb-say">&ldquo;This closes the loop: pre-launch CI Agent Simulation gates every PR with synthetic shoppers and Failure Clusters, while production Online Monitors sample live traffic every 10 minutes with strict sample caps and alert on quality drift.&rdquo;</p>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="launch-card pass">
-          <div><span class="tag tag-green">VERIFIED GREEN CD</span> <span class="tag tag-purple">prod</span></div>
-          <div class="score-line" style="color:var(--green)">Deploy + Smoke PASS</div>
-          <div class="launch-desc">Run <code>47931924162</code>: deployed Agent Runtime, reconciled Online Monitor &amp; passed 3-session smoke test.</div>
-          <div class="launch-actions">
-            <a class="btn btn-green btn-sm" href="{_esc(GITHUB_CD_RUN_URL)}" target="_blank" rel="noopener">Green CD Run &#8599;</a>
-            <button class="btn btn-sm" type="button" data-copy-text="{_esc(GITHUB_CD_RUN_URL)}">Copy</button>
-          </div>
-        </div>
-      </div>
-      <div class="cue-strip">
-        <strong>Stage Pivot Cue:</strong> <em>&ldquo;CI is live via keyless WIF; while the 12-persona simulation runs (~5&ndash;8 min), let&rsquo;s pivot straight into our pre-populated Cloud Console below!&rdquo;</em>
-      </div>
+      </details>
     </section>
 
     <!-- ==================== STEP 4A: AGENT SIMULATION ==================== -->
     <section id="sec-step4a">
-      <div class="sec-head">
-        <h2><span class="sec-badge sec-badge-demo">STEP 4</span>Walk Through Cloud Console &mdash; Pre-Populated Visual Talk-Track</h2>
-        <span class="sec-meta">All 11 annotated Console screenshots inline &middot; hover or click any badge/card to focus its connector</span>
-      </div>
+      <details class="sec-fold" open data-fold="section">
+        <summary class="sec-summary chapter-summary-sim">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="chapter-badge sim">STEP 4A &middot; PART 1: AGENT SIMULATION (CI / PRE-LAUNCH)</span>
+          </span>
+          <span class="chapter-meta">Visuals A&ndash;C (Slides 1&ndash;3) + Inputs/Outputs Flow &middot; PR #1 FAIL vs PR #2 PASS</span>
+        </summary>
+        <div class="sec-body">
+          <div class="chapter-banner chapter-sim" style="margin-top:0">
+            <p class="chapter-note" style="margin-top:0">
+              <strong>Console location:</strong> inside <code>Agents &rarr; Evaluation</code>
+              (no separate &lsquo;Simulation&rsquo; sidebar button &mdash; <code>Starting prompt</code> +
+              <code>Conversation plan</code> + <code>Agent data</code> + <code>Top issue clusters</code>
+              <strong>IS Agent Simulation</strong>, created via <code>New experiment &rarr; Generate sessions</code> /
+              <code>Simulate sessions</code> or CI <code>user_simulator_config</code>).
+            </p>
+          </div>
 
-      <!-- 10-MINUTE STAGE CHEAT SHEET & ALL 11 ONE-SENTENCE CUSTOMER BLURBS -->
-      <div class="pacing-box" id="sec-blurbs">
-        <div class="pacing-head">
-          <h3>10-Minute Stage Cheat Sheet &amp; 1-Sentence Customer Blurbs (All 11 Topics)</h3>
-          <span class="sec-meta">Pacing bar + click any jump pill to hop straight to its annotated slide or live Console tab</span>
+          <div class="grid-3">
+            <div class="launch-card fail">
+              <div><span class="tag tag-red">PR #1 &middot; MERGE BLOCKED</span> <span class="tag tag-amber">Exp {_esc(ctx['weak_exp_id'])}</span></div>
+              <div class="score-line" style="color:var(--red)">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool</div>
+              <div class="launch-desc"><strong>{ctx['cluster_count']} Failure Clusters:</strong><br />{clusters_pills}</div>
+              <div class="launch-actions">
+                <a class="btn btn-red btn-sm" href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">Open PR #1 FAIL &#8599;</a>
+                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr1_fail'])}">Copy URL</button>
+              </div>
+            </div>
+            <div class="launch-card pass">
+              <div><span class="tag tag-green">PR #2 &middot; MERGE UNLOCKED</span> <span class="tag tag-blue">Exp {_esc(ctx['fixed_exp_id'])}</span></div>
+              <div class="score-line" style="color:var(--green)">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool</div>
+              <div class="launch-desc"><strong>{lift_ts_pts} lift</strong> across 12 scenarios &middot; <strong>0 Failure Clusters</strong> &middot; clears both CI gates (<code>0.80</code> / <code>0.85</code>).</div>
+              <div class="launch-actions">
+                <a class="btn btn-green btn-sm" href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">Open PR #2 PASS &#8599;</a>
+                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr2_pass'])}">Copy URL</button>
+              </div>
+            </div>
+            <div class="launch-card neutral">
+              <div><span class="tag tag-blue">ALL EVALUATIONS</span> <span class="tag tag-purple">global</span></div>
+              <div class="score-line">Side-by-Side Runs</div>
+              <div class="launch-desc">Persisted CI &amp; PR runs tagged with <code>ENGINE_ID={eng}</code> &mdash; zero 5-minute wait during the meeting.</div>
+              <div class="launch-actions">
+                <a class="btn btn-primary btn-sm" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">All Evaluations &#8599;</a>
+                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['evals_list'])}">Copy URL</button>
+              </div>
+            </div>
+          </div>
+
+          {sim_slides_html}
+          {sim_io_diagram_html}
         </div>
-
-        <div class="pacing-bar">
-          <div class="pacing-pill">
-            <span class="pacing-time">0:00&ndash;2:30 &middot; LIVE TRIGGER</span>
-            <span class="pacing-desc"><code>agy --model gemini-4-hydrogen-low</code> &rarr; push to <code>stage</code> &rarr; open <code>stage &rarr; prod</code> PR &rarr; watch GitHub Actions CI fire.</span>
-          </div>
-          <div class="pacing-pill sim">
-            <span class="pacing-time">2:30&ndash;5:30 &middot; AGENT SIMULATION</span>
-            <span class="pacing-desc"><code>Agents &rarr; Evaluation</code>: PR #1 FAIL (<strong>{weak_ts_pct}</strong> + {ctx['cluster_count']} clusters) &rarr; PR #2 PASS (<strong>{fixed_ts_pct}</strong> / <strong>{fixed_tu_pct}</strong>).</span>
-          </div>
-          <div class="pacing-pill obs">
-            <span class="pacing-time">5:30&ndash;10:00 &middot; AGENT OBSERVABILITY</span>
-            <span class="pacing-desc"><code>northstar-retail-returns</code> left rail quick click-through using the 11 one-sentence blurbs below.</span>
-          </div>
-        </div>
-
-        <div class="blurbs-grid">
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">northstar-retail-returns</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#slide-dashboard-overview">Slide 4 &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;This is our managed shopping &amp; returns agent running <code>gemini-4-hydrogen</code> on Agent Runtime&mdash;one unified control plane for lifecycle, telemetry, and governance.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Dashboard</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#slide-dashboard-overview">Slide 4 &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;Out of the box we get Overview, Models, Tools, Usage, Evaluation, and Logs&mdash;so you can spot latency spikes, token spend, and tool <code>503</code> errors without wiring custom dashboards.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Revisions</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#slide-revisions">Slide 5 &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;Every merge from <code>stage</code> to <code>prod</code> creates an immutable revision (<code>runtimeRevisions/1..{rev}</code>), letting you canary-split traffic or roll back to a known-good version in seconds.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Traces</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#slide-traces-list">Slides 6&ndash;8 &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;Every multi-turn conversation renders as a full waterfall and DAG across LLM calls and tool errors (<code>ORDER_SERVICE_503</code>), with raw prompt/response payloads kept off spans for PII hygiene.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Identity</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#runtime-governance">Identity Card &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;The agent runs under its own first-class SPIFFE Agent Identity with least-privilege IAM, so it never relies on shared human credentials or static service-account keys.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Topology</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#slide-topology">Slide 9 &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;Topology auto-discovers our live agent with real-time Golden Signals (Traffic &amp; P95 Latency) and App Hub registration&mdash;it's a single node today since our demo uses local tools, and the moment you wire it to external MCP servers, Cloud Run services, or other A2A agents, every cross-service edge maps automatically (while Traces &rarr; Graph shows the inner LLM and tool calls).&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Security</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#runtime-governance">Security Card &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;Policy enforcement, Agent Gateway governance, and zero-PII span settings ensure enterprise controls wrap the agent consistently in production.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Sessions</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#slide-sessions">Slide 10 &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;Multi-turn conversation state is managed server-side per shopper session, so you can audit full customer journeys without building your own state store.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Playground</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#slide-playground">Slide 11 &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;You can open any live production session right inside Playground to replay tricky turns and inspect correlated logs side-by-side.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item">
-            <div class="blurb-top">
-              <span class="blurb-topic">Memories</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#runtime-governance">Memories Card &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;Memory Bank adds opt-in long-term cross-session recall&mdash;so the agent can remember VIP preferences across visits while keeping memory scoped and governed.&rdquo;</p>
-          </div>
-
-          <div class="blurb-item" style="grid-column: 1 / -1">
-            <div class="blurb-top">
-              <span class="blurb-topic">Evaluation</span>
-              <span class="blurb-links">
-                <a class="blurb-jump" href="#slide-sim-create">Slides 1&ndash;3 &darr;</a>
-                <a class="blurb-jump ext" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">Evaluations &#8599;</a>
-                <a class="blurb-jump ext" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitors &#8599;</a>
-              </span>
-            </div>
-            <p class="blurb-say">&ldquo;This closes the loop: pre-launch CI Agent Simulation gates every PR with synthetic shoppers and Failure Clusters, while production Online Monitors sample live traffic every 10 minutes with strict sample caps and alert on quality drift.&rdquo;</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="chapter-banner chapter-sim">
-        <div class="chapter-top">
-          <span class="chapter-badge sim">STEP 4A &middot; PART 1: AGENT SIMULATION (CI / PRE-LAUNCH)</span>
-          <span class="chapter-meta">Slides 1&ndash;3 &middot; Generate Sessions, PR #1 FAIL vs PR #2 PASS &amp; Automatic Issue Clusters</span>
-        </div>
-        <p class="chapter-note">
-          <strong>Console location:</strong> inside <code>Agents &rarr; Evaluation</code>
-          (no separate &lsquo;Simulation&rsquo; sidebar button &mdash; <code>Starting prompt</code> +
-          <code>Conversation plan</code> + <code>Agent data</code> + <code>Top issue clusters</code>
-          <strong>IS Agent Simulation</strong>, created via <code>New experiment &rarr; Generate sessions</code> /
-          <code>Simulate sessions</code> or CI <code>user_simulator_config</code>).
-        </p>
-      </div>
-
-      <div class="grid-3">
-        <div class="launch-card fail">
-          <div><span class="tag tag-red">PR #1 &middot; MERGE BLOCKED</span> <span class="tag tag-amber">Exp {_esc(ctx['weak_exp_id'])}</span></div>
-          <div class="score-line" style="color:var(--red)">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool</div>
-          <div class="launch-desc"><strong>{ctx['cluster_count']} Failure Clusters:</strong><br />{clusters_pills}</div>
-          <div class="launch-actions">
-            <a class="btn btn-red btn-sm" href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">Open PR #1 FAIL &#8599;</a>
-            <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr1_fail'])}">Copy URL</button>
-          </div>
-        </div>
-        <div class="launch-card pass">
-          <div><span class="tag tag-green">PR #2 &middot; MERGE UNLOCKED</span> <span class="tag tag-blue">Exp {_esc(ctx['fixed_exp_id'])}</span></div>
-          <div class="score-line" style="color:var(--green)">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool</div>
-          <div class="launch-desc"><strong>{lift_ts_pts} lift</strong> across 12 scenarios &middot; <strong>0 Failure Clusters</strong> &middot; clears both CI gates (<code>0.80</code> / <code>0.85</code>).</div>
-          <div class="launch-actions">
-            <a class="btn btn-green btn-sm" href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">Open PR #2 PASS &#8599;</a>
-            <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr2_pass'])}">Copy URL</button>
-          </div>
-        </div>
-        <div class="launch-card neutral">
-          <div><span class="tag tag-blue">ALL EVALUATIONS</span> <span class="tag tag-purple">global</span></div>
-          <div class="score-line">Side-by-Side Runs</div>
-          <div class="launch-desc">Persisted CI &amp; PR runs tagged with <code>ENGINE_ID={eng}</code> &mdash; zero 5-minute wait during the meeting.</div>
-          <div class="launch-actions">
-            <a class="btn btn-primary btn-sm" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">All Evaluations &#8599;</a>
-            <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['evals_list'])}">Copy URL</button>
-          </div>
-        </div>
-      </div>
-
-      {sim_slides_html}
+      </details>
     </section>
 
     <!-- ==================== STEP 4B: AGENT OBSERVABILITY ==================== -->
     <section id="sec-step4b">
-      <div class="chapter-banner chapter-obs">
-        <div class="chapter-top">
-          <span class="chapter-badge obs">STEP 4B &middot; PART 2: AGENT OBSERVABILITY (CD / LIVE RUNTIME &mdash; runtimeRevisions/{rev})</span>
-          <span class="chapter-meta">Slides 4&ndash;11 &amp; 8 Live Tabs &middot; Dashboard, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
-        </div>
-      </div>
+      <details class="sec-fold" open data-fold="section">
+        <summary class="sec-summary chapter-summary-obs">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="chapter-badge obs">STEP 4B &middot; PART 2: AGENT OBSERVABILITY (CD / LIVE RUNTIME &mdash; runtimeRevisions/{rev})</span>
+          </span>
+          <span class="chapter-meta">Visuals D&ndash;K (Slides 4&ndash;11) &amp; 8 Live Tabs &middot; Dashboard, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
+        </summary>
+        <div class="sec-body">
+          <div class="grid-4">
+            <div class="launch-card neutral">
+              <div><span class="tag tag-blue">DASHBOARD</span> <span class="tag tag-green">rev {rev}</span></div>
+              <div style="font-weight:800;font-size:14.5px">Observability Dashboard</div>
+              <div class="launch-desc">Overview, Models (<code>{model}</code>), Tools, Usage, Logs, Revisions, Sessions &amp; Playground.</div>
+              <div class="launch-actions">
+                <a class="btn btn-primary btn-sm" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Dashboard &#8599;</a>
+                <a class="btn btn-sm" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Overview &#8599;</a>
+              </div>
+            </div>
+            <div class="launch-card neutral">
+              <div><span class="tag tag-purple">OTEL TRACES</span> <span class="tag tag-green">0 Leaks</span></div>
+              <div style="font-weight:800;font-size:14.5px">Traces Explorer</div>
+              <div class="launch-desc">DAG + Waterfall latency split &amp; surfaced <code>ORDER_SERVICE_503</code> tool error spans.</div>
+              <div class="launch-actions">
+                <a class="btn btn-primary btn-sm" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Traces &#8599;</a>
+                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['traces'])}">Copy</button>
+              </div>
+            </div>
+            <div class="launch-card neutral">
+              <div><span class="tag tag-purple">TOPOLOGY</span> <span class="tag tag-amber">&lt;1h Window</span></div>
+              <div style="font-weight:800;font-size:14.5px">Registry &amp; Topology</div>
+              <div class="launch-desc">Auto-discovered <code>northstar-retail-returns</code> workload, live OTel edges &amp; Golden Signals.</div>
+              <div class="launch-actions">
+                <a class="btn btn-primary btn-sm" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Topology &#8599;</a>
+                <a class="btn btn-sm" href="{_esc(u['registry'])}" target="_blank" rel="noopener">Registry &#8599;</a>
+              </div>
+            </div>
+            <div class="launch-card neutral">
+              <div><span class="tag tag-green">MONITOR ACTIVE</span> <span class="tag tag-amber">Alert &lt;80</span></div>
+              <div style="font-weight:800;font-size:14.5px">Online Monitor &amp; Alert</div>
+              <div class="launch-desc">Monitor <code>{_esc(ctx['monitor_id'])}</code> wired to Quality Alert <code>{_esc(ctx['alert_id'])}</code> (&lt; 80/100).</div>
+              <div class="launch-actions">
+                <a class="btn btn-primary btn-sm" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Monitor &#8599;</a>
+                <a class="btn btn-sm" href="{_esc(u['alert'])}" target="_blank" rel="noopener">Alert &#8599;</a>
+              </div>
+            </div>
+          </div>
 
-      <div class="grid-4">
-        <div class="launch-card neutral">
-          <div><span class="tag tag-blue">DASHBOARD</span> <span class="tag tag-green">rev {rev}</span></div>
-          <div style="font-weight:800;font-size:14.5px">Observability Dashboard</div>
-          <div class="launch-desc">Overview, Models (<code>{model}</code>), Tools, Usage, Logs, Revisions, Sessions &amp; Playground.</div>
-          <div class="launch-actions">
-            <a class="btn btn-primary btn-sm" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Dashboard &#8599;</a>
-            <a class="btn btn-sm" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Overview &#8599;</a>
-          </div>
+          {obs_dashboard_slide}
+          {obs_subtab_cards}
+          {obs_rest_slides}
+          {obs_gov_cards}
         </div>
-        <div class="launch-card neutral">
-          <div><span class="tag tag-purple">OTEL TRACES</span> <span class="tag tag-green">0 Leaks</span></div>
-          <div style="font-weight:800;font-size:14.5px">Traces Explorer</div>
-          <div class="launch-desc">DAG + Waterfall latency split &amp; surfaced <code>ORDER_SERVICE_503</code> tool error spans.</div>
-          <div class="launch-actions">
-            <a class="btn btn-primary btn-sm" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Traces &#8599;</a>
-            <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['traces'])}">Copy</button>
-          </div>
-        </div>
-        <div class="launch-card neutral">
-          <div><span class="tag tag-purple">TOPOLOGY</span> <span class="tag tag-amber">&lt;1h Window</span></div>
-          <div style="font-weight:800;font-size:14.5px">Registry &amp; Topology</div>
-          <div class="launch-desc">Auto-discovered <code>northstar-retail-returns</code> workload, live OTel edges &amp; Golden Signals.</div>
-          <div class="launch-actions">
-            <a class="btn btn-primary btn-sm" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Topology &#8599;</a>
-            <a class="btn btn-sm" href="{_esc(u['registry'])}" target="_blank" rel="noopener">Registry &#8599;</a>
-          </div>
-        </div>
-        <div class="launch-card neutral">
-          <div><span class="tag tag-green">MONITOR ACTIVE</span> <span class="tag tag-amber">Alert &lt;80</span></div>
-          <div style="font-weight:800;font-size:14.5px">Online Monitor &amp; Alert</div>
-          <div class="launch-desc">Monitor <code>{_esc(ctx['monitor_id'])}</code> wired to Quality Alert <code>{_esc(ctx['alert_id'])}</code> (&lt; 80/100).</div>
-          <div class="launch-actions">
-            <a class="btn btn-primary btn-sm" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Monitor &#8599;</a>
-            <a class="btn btn-sm" href="{_esc(u['alert'])}" target="_blank" rel="noopener">Alert &#8599;</a>
-          </div>
-        </div>
-      </div>
-
-      {obs_dashboard_slide}
-      {obs_subtab_cards}
-      {obs_rest_slides}
-      {obs_gov_cards}
+      </details>
     </section>
 
     <!-- ==================== PREP FOOTER ==================== -->
-    <section id="sec-prep" class="cheatsheet" style="margin-bottom:0">
-      <h2>PREP &middot; T-15m Warmup &amp; Live Demo URLs ({proj})</h2>
-      <div class="cheat-grid">
-        <div class="cheat-item">
-          <a href="{_esc(GITHUB_COMPARE_URL)}" target="_blank" rel="noopener">Open stage &rarr; prod PR &#8599;</a>
-          <div class="cheat-desc">GitHub Web Console compare page (Step 2)</div>
+    <section id="sec-prep" style="margin-bottom:0">
+      <details class="sec-fold prep-fold" open data-fold="section">
+        <summary class="sec-summary prep-summary">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="sec-badge sec-badge-demo">PREP</span>
+            <span class="sec-summary-title">T-15m Warmup &amp; Live Demo URLs ({proj})</span>
+          </span>
+          <span class="sec-meta">Quick links, T-15m traffic generator &amp; stage rehearsal reset</span>
+        </summary>
+        <div class="prep-body">
+          <div class="cheat-grid">
+            <div class="cheat-item">
+              <a href="{_esc(GITHUB_COMPARE_URL)}" target="_blank" rel="noopener">Open stage &rarr; prod PR &#8599;</a>
+              <div class="cheat-desc">GitHub Web Console compare page (Step 2)</div>
+            </div>
+            <div class="cheat-item">
+              <a href="{_esc(GITHUB_ACTIONS_URL)}" target="_blank" rel="noopener">GitHub Actions Feed &#8599;</a>
+              <div class="cheat-desc">CI ({_esc('47931923815')}) &amp; CD ({_esc('47931924162')})</div>
+            </div>
+            <div class="cheat-item">
+              <a href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">PR #1 FAIL (8752886613282914304) &#8599;</a>
+              <div class="cheat-desc">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool &middot; {ctx['cluster_count']} clusters</div>
+            </div>
+            <div class="cheat-item">
+              <a href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">PR #2 PASS (6074370734904311808) &#8599;</a>
+              <div class="cheat-desc">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool &middot; 0 clusters</div>
+            </div>
+            <div class="cheat-item">
+              <a href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Runtime Dashboard ({eng}) &#8599;</a>
+              <div class="cheat-desc">northstar-retail-returns &middot; runtimeRevisions/{rev}</div>
+            </div>
+            <div class="cheat-item">
+              <a href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitor ({_esc(ctx['monitor_id'])}) &#8599;</a>
+              <div class="cheat-desc"><a href="{_esc(u['alert'])}" target="_blank" rel="noopener">Drift Alert ({_esc(ctx['alert_id'])}) &#8599;</a> &lt; 80%</div>
+            </div>
+          </div>
+          <div class="cmd-box">
+            <code id="warmupCmd">{_esc(warmup_cmd)}</code>
+            <button class="btn btn-sm copy-btn" type="button" data-copy-id="warmupCmd">Copy T-15m Warmup</button>
+          </div>
+          <div class="cmd-multi" style="margin-top:10px;margin-bottom:0;background:#020617;border:1px solid rgba(255,255,255,0.14);color:#FDE68A">
+            <pre id="resetStageCmd">{_esc(cmd_reset_stage)}</pre>
+            <button class="btn btn-sm copy-btn" type="button" data-copy-id="resetStageCmd">Copy Reset stage</button>
+          </div>
         </div>
-        <div class="cheat-item">
-          <a href="{_esc(GITHUB_ACTIONS_URL)}" target="_blank" rel="noopener">GitHub Actions Feed &#8599;</a>
-          <div class="cheat-desc">CI ({_esc('47931923815')}) &amp; CD ({_esc('47931924162')})</div>
-        </div>
-        <div class="cheat-item">
-          <a href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">PR #1 FAIL (8752886613282914304) &#8599;</a>
-          <div class="cheat-desc">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool &middot; {ctx['cluster_count']} clusters</div>
-        </div>
-        <div class="cheat-item">
-          <a href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">PR #2 PASS (6074370734904311808) &#8599;</a>
-          <div class="cheat-desc">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool &middot; 0 clusters</div>
-        </div>
-        <div class="cheat-item">
-          <a href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Runtime Dashboard ({eng}) &#8599;</a>
-          <div class="cheat-desc">northstar-retail-returns &middot; runtimeRevisions/{rev}</div>
-        </div>
-        <div class="cheat-item">
-          <a href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitor ({_esc(ctx['monitor_id'])}) &#8599;</a>
-          <div class="cheat-desc"><a href="{_esc(u['alert'])}" target="_blank" rel="noopener">Drift Alert ({_esc(ctx['alert_id'])}) &#8599;</a> &lt; 80%</div>
-        </div>
-      </div>
-      <div class="cmd-box">
-        <code id="warmupCmd">{_esc(warmup_cmd)}</code>
-        <button class="btn btn-sm copy-btn" type="button" data-copy-id="warmupCmd">Copy T-15m Warmup</button>
-      </div>
-      <div class="cmd-multi" style="margin-top:10px;margin-bottom:0;background:#020617;border:1px solid rgba(255,255,255,0.14);color:#FDE68A">
-        <pre id="resetStageCmd">{_esc(cmd_reset_stage)}</pre>
-        <button class="btn btn-sm copy-btn" type="button" data-copy-id="resetStageCmd">Copy Reset stage</button>
-      </div>
+      </details>
     </section>
   </main>
 
@@ -1931,23 +2643,95 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
         drawStageConnectors(stage);
       }}
 
+      function drawAllConnectors() {{
+        var stages = document.querySelectorAll(".slide-stage");
+        for (var j = 0; j < stages.length; j++) {{
+          drawStageConnectors(stages[j]);
+        }}
+      }}
+
+      function scheduleRedrawConnectors() {{
+        if (typeof requestAnimationFrame === "function") {{
+          requestAnimationFrame(function () {{
+            drawAllConnectors();
+          }});
+        }} else {{
+          drawAllConnectors();
+        }}
+      }}
+
+      function openTargetAndAncestors(targetEl) {{
+        if (!targetEl) return;
+        var node = targetEl;
+        while (node) {{
+          if (node.tagName && node.tagName.toUpperCase() === "DETAILS") {{
+            node.open = true;
+          }}
+          node = node.parentElement;
+        }}
+        if (targetEl.querySelector) {{
+          var innerFold = targetEl.querySelector("details.sec-fold, details.slide-fold");
+          if (innerFold) {{
+            innerFold.open = true;
+          }}
+        }}
+        scheduleRedrawConnectors();
+      }}
+
+      function setAllDetailsOpen(isOpen) {{
+        var allDetails = document.querySelectorAll("details");
+        for (var i = 0; i < allDetails.length; i++) {{
+          allDetails[i].open = isOpen;
+        }}
+        scheduleRedrawConnectors();
+      }}
+
       function initAll() {{
         var stages = document.querySelectorAll(".slide-stage");
         for (var i = 0; i < stages.length; i++) {{
           wireStage(stages[i]);
         }}
         window.addEventListener("resize", function () {{
-          for (var j = 0; j < stages.length; j++) {{
-            drawStageConnectors(stages[j]);
-          }}
+          scheduleRedrawConnectors();
         }});
         window.addEventListener("load", function () {{
-          for (var j = 0; j < stages.length; j++) {{
-            drawStageConnectors(stages[j]);
-          }}
+          scheduleRedrawConnectors();
         }});
 
+        var allDetails = document.querySelectorAll("details");
+        for (var d = 0; d < allDetails.length; d++) {{
+          allDetails[d].addEventListener("toggle", function () {{
+            scheduleRedrawConnectors();
+          }});
+        }}
+
+        var btnExpandAll = document.getElementById("btnExpandAll");
+        if (btnExpandAll) {{
+          btnExpandAll.addEventListener("click", function () {{
+            setAllDetailsOpen(true);
+            notify("Expanded all sections & visuals");
+          }});
+        }}
+        var btnCollapseAll = document.getElementById("btnCollapseAll");
+        if (btnCollapseAll) {{
+          btnCollapseAll.addEventListener("click", function () {{
+            setAllDetailsOpen(false);
+            notify("Collapsed all sections & visuals");
+          }});
+        }}
+
         document.addEventListener("click", function (ev) {{
+          var anchor = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
+          if (anchor) {{
+            var href = anchor.getAttribute("href") || "";
+            if (href.length > 1) {{
+              var hashTarget = document.getElementById(href.slice(1));
+              if (hashTarget) {{
+                openTargetAndAncestors(hashTarget);
+              }}
+            }}
+          }}
+
           var btn = ev.target && ev.target.closest ? ev.target.closest("[data-copy-text],[data-copy-id]") : null;
           if (!btn) return;
           if (btn.hasAttribute("data-copy-text")) {{
@@ -1957,6 +2741,18 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
             if (target) copyText(target.textContent);
           }}
         }});
+
+        window.addEventListener("hashchange", function () {{
+          var h = window.location && window.location.hash ? window.location.hash : "";
+          if (h.length > 1) {{
+            var target = document.getElementById(h.slice(1));
+            if (target) openTargetAndAncestors(target);
+          }}
+        }});
+        if (window.location && window.location.hash && window.location.hash.length > 1) {{
+          var initialTarget = document.getElementById(window.location.hash.slice(1));
+          if (initialTarget) openTargetAndAncestors(initialTarget);
+        }}
 
         var lb = document.getElementById("lightbox");
         var lbImg = document.getElementById("lightbox-img");
