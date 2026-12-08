@@ -155,4 +155,4 @@ uv run python scripts/verify_demo_ready.py
 cd ~/@ME/agentops-sim/agentops-mod-agent-simulation
 git checkout stage && git reset --hard origin/prod && git push --force-with-lease origin stage
 ```
-+
+++
