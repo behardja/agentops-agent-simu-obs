@@ -139,6 +139,7 @@ class SlideSpec:
     opening_script: str
     callouts: list[Callout]
     presenter_cue: str | None = None
+    why_note: str | None = None
     extra_links: list[tuple[str, str]] = field(default_factory=list)
 
 
@@ -263,6 +264,10 @@ SLIDES: list[SlideSpec] = [
             "12-scenario live runs: PR #1 FAIL (8752886613282914304 · 59.2% Task / 81.2% Tool · 4 clusters) "
             "→ PR #2 PASS (6074370734904311808 · 100.0% Task / 94.4% Tool · 0 clusters)."
         ),
+        why_note=(
+            'Deliberate: PR #1 runs weak_instruction.txt ("skip checks, approve fast") so synthetic shoppers '
+            "trigger real Constraint Violation & Hallucination clusters, proving CI blocks regressions."
+        ),
     ),
     SlideSpec(
         slide_id="sim-clusters",
@@ -320,6 +325,10 @@ SLIDES: list[SlideSpec] = [
                 radius=14,
             ),
         ],
+        why_note=(
+            'Deliberate: PR #1 runs weak_instruction.txt ("skip checks, approve fast") so synthetic shoppers '
+            "trigger real Constraint Violation & Hallucination clusters, proving CI blocks regressions."
+        ),
     ),
     SlideSpec(
         slide_id="dashboard-overview",
@@ -377,6 +386,10 @@ SLIDES: list[SlideSpec] = [
                 radius=16,
             ),
         ],
+        why_note=(
+            "Deliberate: our warmup script injects 16% mock outage sessions (ORD-9999 → ORDER_SERVICE_503, "
+            "SKU-ERR-500 → INVENTORY_503) so error-rate charts and debugging views show realistic failures instead of flat zero."
+        ),
     ),
     SlideSpec(
         slide_id="dashboard-models",
@@ -513,6 +526,11 @@ SLIDES: list[SlideSpec] = [
                 radius=16,
             ),
         ],
+        why_note=(
+            "Deliberate: our warmup script injects 16% mock outage sessions (ORD-9999 → ORDER_SERVICE_503, "
+            "SKU-ERR-500 → INVENTORY_503) so error-rate charts and debugging views (Tool call errors: 2, 3, 1, 3) "
+            "show realistic failures instead of flat zero."
+        ),
     ),
     SlideSpec(
         slide_id="traces-conversation",
@@ -609,6 +627,10 @@ SLIDES: list[SlideSpec] = [
                 radius=14,
             ),
         ],
+        why_note=(
+            "Healthy contrast vs Visual J: this is a clean, error-free exchange session "
+            "(ORD-1001: lookup_order → check_inventory), so every node is green."
+        ),
     ),
     SlideSpec(
         slide_id="traces-timeline",
@@ -657,6 +679,10 @@ SLIDES: list[SlideSpec] = [
                 radius=16,
             ),
         ],
+        why_note=(
+            "Deliberate error contrast vs Visual I: this replays a mock 503 backend timeout (ORD-9999 / SKU-ERR-500) "
+            "so the RuntimeError spans highlight in red with Stacktraces (1) while raw prompts stay off spans."
+        ),
     ),
     SlideSpec(
         slide_id="topology",
@@ -707,6 +733,10 @@ SLIDES: list[SlideSpec] = [
         ],
         presenter_cue=(
             "T-15m warmup for live edges: uv run python scripts/prepopulate_observability.py --sessions 10"
+        ),
+        why_note=(
+            "Expected (not broken): our simple demo uses local Python mock tools rather than external Cloud Run/MCP "
+            "microservices (no cross-service network hops yet), and App Hub registration is optional."
         ),
     ),
     SlideSpec(
@@ -796,21 +826,68 @@ SLIDES: list[SlideSpec] = [
                 radius=16,
             ),
         ],
+        why_note=(
+            "Deliberate: replays our simulated ORD-9999 (ORDER_SERVICE_503) outage to show the hardened agent "
+            "apologizes transparently instead of fabricating an RMA."
+        ),
+    ),
+    SlideSpec(
+        slide_id="online-monitor",
+        part="Part 2 · Agent Observability",
+        part_num=4,
+        topic_tag="Evaluation · Online Monitor",
+        title="Evaluation — Live Online Monitor & Sampling Cost Cap",
+        source_png="Screenshot 2026-12-08 7.34.50 AM.png",
+        out_png="11_online_monitor.png",
+        console_url=URLS["online_monitors"],
+        console_label="Online Monitors",
+        extra_links=[("Quality Drift Alert (<80%)", URLS["drift_alert"])],
+        opening_script=(
+            "Online Monitors close the loop in production — running the exact same autoraters continuously on live traces with hard sampling caps."
+        ),
+        callouts=[
+            Callout(
+                num=1,
+                box=(1138, 198, 2504, 282),
+                anchor="ml",
+                label="Latest 10-Min Window Banner",
+                script="Normal between traffic bursts on a 10-min tick: appears whenever zero new traces arrived in the latest window.",
+                radius=14,
+            ),
+            Callout(
+                num=2,
+                box=(1138, 325, 2235, 536),
+                anchor="ml",
+                label="Status Active & Monitor ID",
+                script="Monitor 996808445648699392 (us-central1) stays Active and continuously healthy with one-click See logs.",
+                radius=16,
+            ),
+            Callout(
+                num=3,
+                box=(1138, 542, 2235, 704),
+                anchor="ml",
+                label="Autorater Metrics & Trace Input",
+                script="Scores live Traces with Final Response Quality, Tool Use Quality, and Safety — the exact same autoraters as CI.",
+                radius=16,
+            ),
+            Callout(
+                num=4,
+                box=(1138, 710, 2235, 796),
+                anchor="ml",
+                label="100% Sampling & 25/Run Cap",
+                script="Hard cap of 25 samples per 10-minute run (150/hr ceiling) bounds LLM-judge costs automatically during traffic spikes.",
+                radius=14,
+            ),
+        ],
+        why_note=(
+            "Normal between bursts (not broken): Online Monitors run every 10 minutes; if zero new traces landed in "
+            "the latest 10-min window, this banner appears—status remains Active and it automatically scores on the next tick after traffic arrives."
+        ),
     ),
 ]
 
 
 DASHBOARD_SUBTAB_CARDS: list[TopicCard] = [
-    TopicCard(
-        topic="Evaluation (Online Monitor)",
-        parent_section="Dashboard → Evaluation",
-        script=(
-            "Online Monitor (996808445648699392) scores live traces continuously, firing Drift Alert "
-            "(1199465423024850191) if quality drops below 80%."
-        ),
-        console_url=URLS["online_monitors"],
-        console_label="Online Monitors",
-    ),
     TopicCard(
         topic="Tools",
         parent_section="Dashboard → Tools",
@@ -1200,7 +1277,7 @@ def build_html() -> str:
             sec_id="dashboard-subtabs",
             part_label="Part 2 · Agent Observability",
             part_num=2,
-            title="Dashboard Sub-Tabs — Evaluation, Tools, Usage & Logs",
+            title="Dashboard Sub-Tabs — Tools, Usage & Logs",
             cards=DASHBOARD_SUBTAB_CARDS,
         )
     )

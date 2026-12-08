@@ -59,6 +59,7 @@ VISUAL_SHORT_LABELS: dict[str, str] = {
     "topology": "Topology",
     "sessions": "Sessions",
     "playground": "Playground",
+    "online-monitor": "Evaluation — Online Monitor",
 }
 
 
@@ -106,6 +107,18 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
             """
         )
 
+    why_html = ""
+    if slide.why_note:
+        is_healthy = slide.slide_id == "traces-graph"
+        why_cls = "why-note healthy" if is_healthy else "why-note"
+        why_label = "WHY GREEN? (VS VISUAL J)" if is_healthy else "WHY RED / EMPTY?"
+        why_html = f"""
+          <div class="{why_cls}">
+            <span class="why-tag">{why_label}</span>
+            <p><em>{_esc(slide.why_note)}</em></p>
+          </div>
+        """
+
     cue_html = ""
     if slide.presenter_cue:
         cue_html = f"""
@@ -140,6 +153,7 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
             <span class="say-tag">SAY</span>
             <p>&ldquo;{_esc(slide.opening_script)}&rdquo;</p>
           </div>
+          {why_html}
 
           <div class="slide-stage" data-stage="{_esc(slide.slide_id)}">
             <div class="shot-wrap">
@@ -418,7 +432,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
         sec_id="dashboard-subtabs",
         part_label="Part 2 · Agent Observability",
         part_num=2,
-        title="Dashboard Sub-Tabs — Evaluation, Tools, Usage & Logs",
+        title="Dashboard Sub-Tabs — Tools, Usage & Logs",
         cards=tt.DASHBOARD_SUBTAB_CARDS,
     )
     obs_rest_slides = "\n".join(
@@ -1569,6 +1583,41 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     }}
     .opening-script p {{ margin: 0; font-size: 14.5px; font-weight: 600; color: #0F172A; }}
 
+    .why-note {{
+      background: #FFF8F6;
+      border: 1px solid #FECACA;
+      border-left: 4px solid #DC2626;
+      border-radius: 8px;
+      padding: 8px 13px;
+      margin: -6px 0 14px;
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.44;
+    }}
+    .why-note.healthy {{
+      background: #F0FDF4;
+      border-color: #BBF7D0;
+      border-left-color: #15803D;
+    }}
+    .why-tag {{
+      flex: 0 0 auto;
+      background: #DC2626;
+      color: #FFFFFF;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }}
+    .why-note.healthy .why-tag {{ background: #15803D; }}
+    .why-note p {{ margin: 0; }}
+    .why-note em {{ font-style: italic; color: #334155; }}
+
     .slide-stage {{
       position: relative;
       display: grid;
@@ -2297,6 +2346,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                   <span class="blurb-links">
                     <a class="blurb-jump" href="#slide-sim-create">Visuals A&ndash;C &darr;</a>
                     <a class="blurb-jump" href="#sim-io-diagram">Inputs &amp; Outputs &darr;</a>
+                    <a class="blurb-jump" href="#slide-online-monitor">Visual N (Online Monitor) &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">Evaluations &#8599;</a>
                     <a class="blurb-jump ext" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitors &#8599;</a>
                   </span>
@@ -2374,7 +2424,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
             <span class="chapter-badge obs">STEP 4B &middot; PART 2: AGENT OBSERVABILITY (CD / LIVE RUNTIME &mdash; runtimeRevisions/{rev})</span>
           </span>
-          <span class="chapter-meta">Visuals D&ndash;{last_visual_letter} (Slides 4&ndash;{total_slides}) &amp; Live Tabs &middot; Dashboard, Models, Revisions, Traces, Topology, Sessions, Playground &amp; Governance</span>
+          <span class="chapter-meta">Visuals D&ndash;{last_visual_letter} (Slides 4&ndash;{total_slides}) &amp; Live Tabs &middot; Dashboard, Models, Revisions, Traces, Topology, Sessions, Playground, Online Monitor &amp; Governance</span>
         </summary>
         <div class="sec-body">
           <div class="grid-4">
