@@ -30,7 +30,7 @@ Designed so you can demonstrate a real developer workflow live while immediately
 cd ~/@ME/agentops-sim/agentops-mod-agent-simulation && git checkout stage && git pull --ff-only origin stage
 ```
 
-**1B · Open AGY CLI & Paste Prompt (Gemini 4 Hydrogen Low):**
+**1B · Open AGY CLI & Paste Prompt (~8–12s via repo-local `.agents/skills/skill-builder/SKILL.md`):**
 
 Open interactive AGY CLI:
 
@@ -41,7 +41,7 @@ agy --model gemini-4-hydrogen-low
 Paste into AGY CLI:
 
 ```text
-Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.
+Use the skill-builder skill to create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules.
 ```
 
 **1C · Commit & push the new skill to `stage`:**

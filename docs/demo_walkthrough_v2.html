@@ -1099,7 +1099,7 @@
     <section id="sec-step1">
       <div class="sec-head">
         <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Push a New Skill to <code>stage</code> (AGY CLI)</h2>
-        <span class="sec-meta">3 crisp steps (1A &rarr; 1B interactive AGY CLI &rarr; 1C) &middot; gemini-4-hydrogen-low</span>
+        <span class="sec-meta">3 crisp steps (1A &rarr; 1B interactive AGY CLI ~8&ndash;12s via .agents/skills/skill-builder &rarr; 1C)</span>
       </div>
       <div class="card">
         <div class="cmd-label"><span class="tag tag-blue">1A</span>Switch to <code>stage</code> branch</div>
@@ -1108,13 +1108,13 @@
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1a">Copy</button>
         </div>
 
-        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste Prompt (Gemini 4 Hydrogen Low)</div>
+        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste Prompt (~8&ndash;12s via repo-local <code>.agents/skills/skill-builder/SKILL.md</code>)</div>
         <div class="cmd-multi" style="margin-bottom:6px">
           <pre id="cmdStep1bOpen">agy --model gemini-4-hydrogen-low</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bOpen">Copy Open AGY</button>
         </div>
         <div class="cmd-multi" style="background:#1E293B;color:#E2E8F0">
-          <pre id="cmdStep1bPrompt">Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and &gt;$250 supervisor escalation rules.</pre>
+          <pre id="cmdStep1bPrompt">Use the skill-builder skill to create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill that preserves the Northstar Retail 30-day return window, final-sale exclusion, and &gt;$250 supervisor escalation rules.</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bPrompt">Copy Prompt</button>
         </div>
 

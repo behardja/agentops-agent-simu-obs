@@ -197,7 +197,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     )
     cmd_step1b_open = "agy --model gemini-4-hydrogen-low"
     cmd_step1b_prompt = (
-        "Using the agy-customizations skill, create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill "
+        "Use the skill-builder skill to create skills/vip-expedited-exchange/SKILL.md defining a VIP expedited exchange skill "
         "that preserves the Northstar Retail 30-day return window, final-sale exclusion, and >$250 supervisor escalation rules."
     )
     cmd_step1c = (
@@ -1341,7 +1341,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     <section id="sec-step1">
       <div class="sec-head">
         <h2><span class="sec-badge sec-badge-demo">STEP 1</span>Push a New Skill to <code>stage</code> (AGY CLI)</h2>
-        <span class="sec-meta">3 crisp steps (1A &rarr; 1B interactive AGY CLI &rarr; 1C) &middot; gemini-4-hydrogen-low</span>
+        <span class="sec-meta">3 crisp steps (1A &rarr; 1B interactive AGY CLI ~8&ndash;12s via .agents/skills/skill-builder &rarr; 1C)</span>
       </div>
       <div class="card">
         <div class="cmd-label"><span class="tag tag-blue">1A</span>Switch to <code>stage</code> branch</div>
@@ -1350,7 +1350,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1a">Copy</button>
         </div>
 
-        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste Prompt (Gemini 4 Hydrogen Low)</div>
+        <div class="cmd-label"><span class="tag tag-green">1B</span>Open AGY CLI &amp; Paste Prompt (~8&ndash;12s via repo-local <code>.agents/skills/skill-builder/SKILL.md</code>)</div>
         <div class="cmd-multi" style="margin-bottom:6px">
           <pre id="cmdStep1bOpen">{_esc(cmd_step1b_open)}</pre>
           <button class="btn btn-sm copy-btn" type="button" data-copy-id="cmdStep1bOpen">Copy Open AGY</button>
