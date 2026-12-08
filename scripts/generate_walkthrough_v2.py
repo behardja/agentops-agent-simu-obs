@@ -44,23 +44,41 @@ GITHUB_CD_RUN_URL = f"https://github.com/{GITHUB_REPO}/actions/runs/47931924162"
 GITHUB_STAGE_URL = f"https://github.com/{GITHUB_REPO}/tree/stage"
 GITHUB_PROD_URL = f"https://github.com/{GITHUB_REPO}/tree/prod"
 
-VISUAL_LETTERS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+FEATURED_ORDER: list[tuple[str, str]] = [
+    ("sim-experiment", "1 · B"),
+    ("sim-create", "2 · A"),
+    ("online-monitor", "3 · N"),
+    ("traces-graph", "4 · I"),
+    ("traces-timeline", "5 · J"),
+    ("dashboard-overview", "6 · D"),
+]
+APPENDIX_ORDER: list[tuple[str, str]] = [
+    ("sim-clusters", "APPX 1"),
+    ("dashboard-models", "APPX 2"),
+    ("revisions", "APPX 3"),
+    ("traces-list", "APPX 4"),
+    ("traces-spans", "APPX 5"),
+    ("traces-conversation", "APPX 6"),
+    ("topology", "APPX 7"),
+    ("sessions", "APPX 8"),
+    ("playground", "APPX 9"),
+]
 VISUAL_SHORT_LABELS: dict[str, str] = {
-    "sim-create": "Evaluation → New Experiment & Generate Sessions",
-    "sim-experiment": "Evaluation Experiment",
+    "sim-experiment": "Evaluation Experiment (PR #1 vs PR #2)",
+    "sim-create": "Evaluation → 3 Modes & Live Sessions",
+    "online-monitor": "Online Monitor & Cost Caps",
+    "traces-graph": "Traces — Multi-Tool Graph (Green)",
+    "traces-timeline": "Traces — Error Waterfall (Red 503)",
+    "dashboard-overview": "Dashboard → Overview (3-Col)",
     "sim-clusters": "Issue Clusters",
-    "dashboard-overview": "Dashboard → Overview",
     "dashboard-models": "Dashboard → Models",
     "revisions": "Revisions",
     "traces-list": "Traces — Session View",
     "traces-spans": "Traces — Span View",
     "traces-conversation": "Traces — Session Conversation & Policy",
-    "traces-graph": "Traces — Multi-Tool Graph",
-    "traces-timeline": "Traces — Error Waterfall Timeline",
     "topology": "Topology",
     "sessions": "Sessions",
     "playground": "Playground",
-    "online-monitor": "Evaluation — Online Monitor",
 }
 
 
@@ -68,7 +86,15 @@ def _esc(s: str) -> str:
     return html_lib.escape(s, quote=True)
 
 
-def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str) -> str:
+def _render_slide(
+    slide: tt.SlideSpec,
+    idx: int,
+    total: int,
+    visual_badge: str,
+    *,
+    default_open: bool = True,
+    is_appendix: bool = False,
+) -> str:
     src_path = tt.resolve_screenshot(slide.source_png)
     data_uri, orig_w, orig_h = tt._encode_raw_web_png(src_path, max_width=1440)
     ordered = sorted(slide.callouts, key=lambda c: (c.y_mid, c.num))
@@ -172,10 +198,15 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
 
     why_html = ""
     if slide.why_note:
+        note_text = slide.why_note
         is_healthy = slide.slide_id == "traces-graph"
         why_cls = "why-note healthy" if is_healthy else "why-note"
         if is_healthy:
-            why_label = "WHY GREEN? (VS VISUAL K)"
+            why_label = "WHY GREEN? (VS 5 · J)"
+            note_text = note_text.replace("Visual K", "Visual 5 · J")
+        elif slide.slide_id == "traces-timeline":
+            why_label = "WHY RED / EMPTY?"
+            note_text = note_text.replace("Visual J", "Visual 4 · I")
         elif slide.slide_id == "traces-spans":
             why_label = "WHY ERROR / UNSET?"
         else:
@@ -183,7 +214,7 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
         why_html = f"""
           <div class="{why_cls}">
             <span class="why-tag">{why_label}</span>
-            <p><em>{_esc(slide.why_note)}</em></p>
+            <p><em>{_esc(note_text)}</em></p>
           </div>
         """
 
@@ -196,17 +227,20 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
         </div>
         """
 
+    open_attr = " open" if default_open else ""
+    pill_text = visual_badge if is_appendix else f"VISUAL {visual_badge}"
+    counter_text = f"Appendix {idx}/{total}" if is_appendix else f"Live {idx}/{total}"
     return f"""
-    <article class="slide" id="slide-{_esc(slide.slide_id)}" data-visual="{_esc(visual_letter)}">
-      <details class="slide-fold" open data-fold="slide">
+    <article class="slide" id="slide-{_esc(slide.slide_id)}" data-visual="{_esc(visual_badge)}">
+      <details class="slide-fold"{open_attr} data-fold="slide">
         <summary class="slide-summary">
           <span class="slide-summary-left">
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
-            <span class="visual-pill visual-part-{slide.part_num}" data-visual-letter="{_esc(visual_letter)}">VISUAL {_esc(visual_letter)}</span>
+            <span class="visual-pill visual-part-{slide.part_num}" data-visual-badge="{_esc(visual_badge)}">{_esc(pill_text)}</span>
             <span class="part-pill part-{slide.part_num}">{_esc(slide.part)}</span>
             <span class="slide-summary-title">{_esc(slide.title)}</span>
           </span>
-          <span class="slide-num">Slide {idx}/{total}</span>
+          <span class="slide-num">{counter_text}</span>
         </summary>
 
         <div class="slide-body">
@@ -231,28 +265,45 @@ def _render_slide(slide: tt.SlideSpec, idx: int, total: int, visual_letter: str)
     """
 
 
-def _render_visual_index(slides: list[tt.SlideSpec]) -> str:
-    pills: list[str] = []
-    last_letter = VISUAL_LETTERS[len(slides) - 1]
-    for idx, slide in enumerate(slides):
-        letter = VISUAL_LETTERS[idx]
+def _render_visual_index(
+    featured: list[tuple[tt.SlideSpec, str]],
+    appendix: list[tuple[tt.SlideSpec, str]],
+) -> str:
+    feat_pills: list[str] = []
+    for slide, badge in featured:
         short_label = VISUAL_SHORT_LABELS.get(slide.slide_id, slide.title)
         part_cls = "sim" if slide.part_num == 1 else "obs"
-        pills.append(
+        feat_pills.append(
             f'<a class="vidx-pill {part_cls}" href="#slide-{_esc(slide.slide_id)}" '
-            f'title="Jump to Visual {letter}: {_esc(slide.title)}">'
-            f'<span class="vidx-letter">{letter}</span>'
+            f'title="Jump to Visual {badge}: {_esc(slide.title)}">'
+            f'<span class="vidx-letter wide">{_esc(badge)}</span>'
+            f'<span class="vidx-name">{_esc(short_label)}</span>'
+            f"</a>"
+        )
+    appx_pills: list[str] = []
+    for slide, badge in appendix:
+        short_label = VISUAL_SHORT_LABELS.get(slide.slide_id, slide.title)
+        appx_pills.append(
+            f'<a class="vidx-pill appx" href="#slide-{_esc(slide.slide_id)}" '
+            f'title="Jump &amp; auto-expand {badge}: {_esc(slide.title)}">'
+            f'<span class="vidx-letter wide appx">{_esc(badge)}</span>'
             f'<span class="vidx-name">{_esc(short_label)}</span>'
             f"</a>"
         )
     return f"""
-      <div class="visual-index" id="visual-order-index" aria-label="Visual Order Index A through {last_letter}">
+      <div class="visual-index" id="visual-order-index" aria-label="Live Demo Visual Order and Appendix Index">
         <div class="vidx-head">
-          <span class="vidx-title">Visual Order Index (A&ndash;{last_letter})</span>
-          <span class="vidx-hint">{len(slides)} Console visuals &middot; <strong>A&ndash;C</strong> Agent Simulation &middot; <strong>D&ndash;{last_letter}</strong> Agent Observability &middot; click any pill to jump &amp; auto-expand</span>
+          <span class="vidx-title">Live Demo Visual Order (1&ndash;6 &middot; B, A, N, I, J, D)</span>
+          <span class="vidx-hint">6 primary stage visuals open below &middot; click any pill to jump (Appendix pills auto-expand cleanly)</span>
         </div>
-        <div class="vidx-pills">
-          {''.join(pills)}
+        <div class="vidx-pills" style="margin-bottom:8px">
+          {''.join(feat_pills)}
+        </div>
+        <div class="vidx-appx-row">
+          <span class="vidx-sublabel">APPENDIX (collapsed by default):</span>
+          <div class="vidx-pills">
+            {''.join(appx_pills)}
+          </div>
         </div>
       </div>
     """
@@ -471,25 +522,42 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     )
     warmup_cmd = "uv run python scripts/prepopulate_observability.py --sessions 10"
 
-    total_slides = len(tt.SLIDES)
-    last_visual_letter = VISUAL_LETTERS[total_slides - 1]
-    visual_index_html = _render_visual_index(tt.SLIDES)
-    sim_slides_html = "\n".join(
-        _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(0, 3)
+    slides_by_id = {s.slide_id: s for s in tt.SLIDES}
+    featured_pairs = [(slides_by_id[sid], badge) for sid, badge in FEATURED_ORDER]
+    appendix_pairs = [(slides_by_id[sid], badge) for sid, badge in APPENDIX_ORDER]
+    total_slides = len(featured_pairs) + len(appendix_pairs)
+    assert len(featured_pairs) == 6 and len(appendix_pairs) == 9 and total_slides == len(tt.SLIDES)
+
+    visual_index_html = _render_visual_index(featured_pairs, appendix_pairs)
+    featured_slides_html = "\n".join(
+        _render_slide(
+            slide,
+            i + 1,
+            len(featured_pairs),
+            badge,
+            default_open=True,
+            is_appendix=False,
+        )
+        for i, (slide, badge) in enumerate(featured_pairs)
+    )
+    appendix_slides_html = "\n".join(
+        _render_slide(
+            slide,
+            i + 1,
+            len(appendix_pairs),
+            badge,
+            default_open=False,
+            is_appendix=True,
+        )
+        for i, (slide, badge) in enumerate(appendix_pairs)
     )
     sim_io_diagram_html = _render_sim_io_diagram(ctx)
-    obs_dashboard_slides = "\n".join(
-        _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(3, 5)
-    )
     obs_subtab_cards = _render_topic_cards(
         sec_id="dashboard-subtabs",
         part_label="Part 2 · Agent Observability",
         part_num=2,
         title="Dashboard Sub-Tabs — Tools, Usage & Logs",
         cards=tt.DASHBOARD_SUBTAB_CARDS,
-    )
-    obs_rest_slides = "\n".join(
-        _render_slide(tt.SLIDES[i], i + 1, total_slides, VISUAL_LETTERS[i]) for i in range(5, total_slides)
     )
     obs_gov_cards = _render_topic_cards(
         sec_id="runtime-governance",
@@ -1096,6 +1164,37 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       border-left: 5px solid var(--blue);
       border-radius: 12px;
       padding: 11px 16px;
+    }}
+    summary.sec-summary.chapter-summary-appx {{
+      background: linear-gradient(90deg, #F8FAFC 0%, #F3E8FF 100%);
+      border: 1px solid #DDD6FE;
+      border-left: 5px solid var(--purple);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }}
+    .chapter-badge.appx {{ color: var(--purple); }}
+    .vidx-letter.wide {{
+      width: auto;
+      padding: 0 7px;
+      font-size: 11px;
+    }}
+    .vidx-pill.appx {{ border-color: #E2E8F0; background: #F8FAFC; color: var(--muted); }}
+    .vidx-letter.appx {{ background: #64748B; }}
+    .vidx-appx-row {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }}
+    .vidx-sublabel {{
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 900;
+      color: var(--subtle);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
     }}
 
     /* Visual Order Index (A-K) Pill Strip */
@@ -2012,12 +2111,12 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     <nav class="topbar-nav" aria-label="Demo sections">
       <a href="#sec-flow">Context</a>
       <a href="#sec-prereq">Prereq</a>
-      <a class="nav-demo" href="#sec-step1">1. Push Skill</a>
-      <a class="nav-demo" href="#sec-step2">2. GitHub PR</a>
-      <a class="nav-demo" href="#sec-step3">3. Actions CI</a>
+      <a class="nav-demo" href="#sec-step1">Step 1</a>
+      <a class="nav-demo" href="#sec-step2">Step 2</a>
+      <a class="nav-demo" href="#sec-step3">Step 3</a>
       <a class="nav-demo" href="#sec-blurbs">10-Min Blurbs</a>
-      <a class="nav-demo" href="#sec-step4a">4A. Agent Simulation</a>
-      <a class="nav-demo" href="#sec-step4b">4B. Agent Observability</a>
+      <a class="nav-demo" href="#sec-step4">Step 4: Visuals</a>
+      <a href="#sec-appendix">Appendix</a>
       <a href="#sec-prep">Prep</a>
     </nav>
     <div class="topbar-actions">
@@ -2031,20 +2130,20 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
     <section class="hero">
       <div class="hero-top">
         <h1>Northstar Retail AgentOps — Unified Live Demo Walkthrough (v2)</h1>
-        <span class="hero-badge">4-Step Live Flow &middot; {total_slides} Annotated Console Views (A&ndash;{last_visual_letter}) &middot; 17/17 Topics</span>
+        <span class="hero-badge">Step 1 + 6 Featured Visuals Open &middot; 9 Appendix Visuals &middot; 17/17 Topics</span>
       </div>
       <div class="meta-chips">
         <span class="meta-chip">{proj}</span>
         <span class="meta-chip">northstar-retail-returns (runtimeRevisions/{rev})</span>
         <span class="meta-chip">Engine {eng} · us-central1</span>
         <span class="meta-chip">{model} @ {mloc}</span>
-        <span class="meta-chip">PR #1 {weak_ts_pct} &rarr; PR #2 {fixed_ts_pct}</span>
+        <span class="meta-chip">PR #1 {weak_ts_pct} &rarr; PR #2 {fixed_ts_pct} (us-central1)</span>
       </div>
     </section>
 
-    <!-- ==================== CONTEXT ==================== -->
+    <!-- ==================== CONTEXT (collapsed by default) ==================== -->
     <section id="sec-flow">
-      <details class="sec-fold" open data-fold="section">
+      <details class="sec-fold" data-fold="section">
         <summary class="sec-summary">
           <span class="sec-summary-left">
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
@@ -2074,24 +2173,24 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <span class="flow-desc">Keyless WIF runs <code>pytest</code> + 12-shopper simulation + Console persistence.</span>
               </a>
               <div class="flow-arrow" aria-hidden="true">&#10140;</div>
-              <a class="flow-box" href="#sec-step4a">
+              <a class="flow-box" href="#sec-step4">
                 <span class="flow-step">&bull; LIVE &amp; VERIFIED &middot; STEP 4</span>
-                <span class="flow-title">4. Cloud Console (Simulation + Observability)</span>
-                <span class="flow-desc">Walk through all {total_slides} annotated Console views (A&ndash;{last_visual_letter}) &amp; 17 topics with zero waiting.</span>
+                <span class="flow-title">4. Cloud Console (6 Live Demo Visuals + Appendix)</span>
+                <span class="flow-desc">Walk through the 6 featured Console visuals (B, A, N, I, J, D) + 9 appendix visuals with zero waiting.</span>
               </a>
             </div>
             <div class="status-pill">
               <span class="status-label">&bull; LIVE &amp; VERIFIED:</span>
-              Repo <code>{GITHUB_REPO}</code> (<code>main</code>, <code>stage</code>, <code>prod</code>), keyless WIF, green CI run (<code>47931923815</code>) &amp; green CD deploy (<code>47931924162</code>), PR #1 FAIL &amp; PR #2 PASS with Failure Clusters, live <code>runtimeRevisions/{rev}</code>, Traces, Topology, Sessions/Playground, Online Monitor &amp; Quality Alert.
+              Repo <code>{GITHUB_REPO}</code> (<code>main</code>, <code>stage</code>, <code>prod</code>), keyless WIF, green CI run (<code>47931923815</code>) &amp; green CD deploy (<code>47931924162</code>), <code>us-central1</code> PR #1 FAIL (<code>{_esc(ctx['weak_exp_id'])}</code>) &amp; PR #2 PASS (<code>{_esc(ctx['fixed_exp_id'])}</code>) with live Top Issue Clusters, <code>runtimeRevisions/{rev}</code>, Traces, Topology, Sessions/Playground, Online Monitor &amp; Quality Alert.
             </div>
           </div>
         </div>
       </details>
     </section>
 
-    <!-- ==================== PREREQ ==================== -->
+    <!-- ==================== PREREQ (collapsed by default) ==================== -->
     <section id="sec-prereq">
-      <details class="sec-fold" open data-fold="section">
+      <details class="sec-fold" data-fold="section">
         <summary class="sec-summary">
           <span class="sec-summary-left">
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
@@ -2154,7 +2253,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       <span class="demo-divider-label">&#9660; Live Demo Starts Here &#9660;</span>
     </div>
 
-    <!-- ==================== STEP 1 ==================== -->
+    <!-- ==================== STEP 1 (OPEN by default) ==================== -->
     <section id="sec-step1">
       <details class="sec-fold" open data-fold="section">
         <summary class="sec-summary">
@@ -2197,9 +2296,9 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       </details>
     </section>
 
-    <!-- ==================== STEP 2 ==================== -->
+    <!-- ==================== STEP 2 (collapsed by default) ==================== -->
     <section id="sec-step2">
-      <details class="sec-fold" open data-fold="section">
+      <details class="sec-fold" data-fold="section">
         <summary class="sec-summary">
           <span class="sec-summary-left">
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
@@ -2254,9 +2353,9 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       </details>
     </section>
 
-    <!-- ==================== STEP 3 ==================== -->
+    <!-- ==================== STEP 3 (collapsed by default) ==================== -->
     <section id="sec-step3">
-      <details class="sec-fold" open data-fold="section">
+      <details class="sec-fold" data-fold="section">
         <summary class="sec-summary">
           <span class="sec-summary-left">
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
@@ -2303,23 +2402,16 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       </details>
     </section>
 
-    <!-- ==================== STEP 4 HEADER & VISUAL INDEX (A-K) ==================== -->
-    <div class="sec-head" id="sec-step4">
-      <h2><span class="sec-badge sec-badge-demo">STEP 4</span>Walk Through Cloud Console &mdash; Pre-Populated Visual Talk-Track</h2>
-      <span class="sec-meta">{total_slides} collapsible annotated Console visuals (A&ndash;{last_visual_letter}) &middot; hover or click any badge/card to focus its connector</span>
-    </div>
-    {visual_index_html}
-
-    <!-- ==================== 10-MIN BLURBS ==================== -->
+    <!-- ==================== 10-MIN BLURBS (collapsed by default) ==================== -->
     <section id="sec-blurbs">
-      <details class="sec-fold" open data-fold="section">
+      <details class="sec-fold" data-fold="section">
         <summary class="sec-summary blurbs-summary">
           <span class="sec-summary-left">
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
             <span class="sec-badge sec-badge-demo">10-MIN BLURBS</span>
             <span class="sec-summary-title">10-Minute Stage Cheat Sheet &amp; 1-Sentence Customer Blurbs (All 11 Topics)</span>
           </span>
-          <span class="sec-meta">Pacing bar + click any jump pill to open &amp; scroll to its visual (A&ndash;{last_visual_letter})</span>
+          <span class="sec-meta">Pacing bar + click any jump pill to open &amp; scroll to its live or appendix visual</span>
         </summary>
         <div class="sec-body">
           <div class="pacing-box" style="margin-bottom:0">
@@ -2330,7 +2422,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
               </div>
               <div class="pacing-pill sim">
                 <span class="pacing-time">2:30&ndash;5:30 &middot; AGENT SIMULATION</span>
-                <span class="pacing-desc"><code>Agents &rarr; Evaluation</code>: PR #1 FAIL (<strong>{weak_ts_pct}</strong> + {ctx['cluster_count']} clusters) &rarr; PR #2 PASS (<strong>{fixed_ts_pct}</strong> / <strong>{fixed_tu_pct}</strong>).</span>
+                <span class="pacing-desc"><code>Agents &rarr; Evaluation</code> (<code>us-central1</code>): PR #1 FAIL (<strong>{weak_ts_pct}</strong> + {ctx['cluster_count']} clusters) &rarr; PR #2 PASS (<strong>{fixed_ts_pct}</strong> / <strong>{fixed_tu_pct}</strong>).</span>
               </div>
               <div class="pacing-pill obs">
                 <span class="pacing-time">5:30&ndash;10:00 &middot; AGENT OBSERVABILITY</span>
@@ -2343,7 +2435,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">northstar-retail-returns</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-dashboard-overview">Visual D &darr;</a>
+                    <a class="blurb-jump" href="#slide-dashboard-overview">6 &middot; D &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2354,7 +2446,8 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Dashboard</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-dashboard-overview">Visuals D&ndash;E &darr;</a>
+                    <a class="blurb-jump" href="#slide-dashboard-overview">6 &middot; D &darr;</a>
+                    <a class="blurb-jump" href="#slide-dashboard-models">Appx 2 &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2365,7 +2458,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Revisions</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-revisions">Visual F &darr;</a>
+                    <a class="blurb-jump" href="#slide-revisions">Appx 3 &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2376,7 +2469,8 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Traces</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-traces-list">Visuals G&ndash;K &darr;</a>
+                    <a class="blurb-jump" href="#slide-traces-graph">4 &middot; I &ndash; 5 &middot; J &darr;</a>
+                    <a class="blurb-jump" href="#slide-traces-list">Appx 4&ndash;6 &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2387,7 +2481,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Identity</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#runtime-governance">Identity Card &darr;</a>
+                    <a class="blurb-jump" href="#runtime-governance">Appx Card &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2398,7 +2492,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Topology</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-topology">Visual L &darr;</a>
+                    <a class="blurb-jump" href="#slide-topology">Appx 7 &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2409,7 +2503,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Security</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#runtime-governance">Security Card &darr;</a>
+                    <a class="blurb-jump" href="#runtime-governance">Appx Card &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2420,7 +2514,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Sessions</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-sessions">Visual M &darr;</a>
+                    <a class="blurb-jump" href="#slide-sessions">Appx 8 &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2431,7 +2525,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Playground</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-playground">Visual N &darr;</a>
+                    <a class="blurb-jump" href="#slide-playground">Appx 9 &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2442,7 +2536,7 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Memories</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#runtime-governance">Memories Card &darr;</a>
+                    <a class="blurb-jump" href="#runtime-governance">Appx Card &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Console &#8599;</a>
                   </span>
                 </div>
@@ -2453,9 +2547,9 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
                 <div class="blurb-top">
                   <span class="blurb-topic">Evaluation</span>
                   <span class="blurb-links">
-                    <a class="blurb-jump" href="#slide-sim-create">Visuals A&ndash;C &darr;</a>
-                    <a class="blurb-jump" href="#sim-io-diagram">Inputs &amp; Outputs &darr;</a>
-                    <a class="blurb-jump" href="#slide-online-monitor">Visual O (Online Monitor) &darr;</a>
+                    <a class="blurb-jump" href="#slide-sim-experiment">1 &middot; B &ndash; 2 &middot; A &darr;</a>
+                    <a class="blurb-jump" href="#slide-online-monitor">3 &middot; N (Monitor) &darr;</a>
+                    <a class="blurb-jump" href="#sim-io-diagram">Appx I/O Diagram &darr;</a>
                     <a class="blurb-jump ext" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">Evaluations &#8599;</a>
                     <a class="blurb-jump ext" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Online Monitors &#8599;</a>
                   </span>
@@ -2468,106 +2562,52 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
       </details>
     </section>
 
-    <!-- ==================== STEP 4A: AGENT SIMULATION ==================== -->
-    <section id="sec-step4a">
-      <details class="sec-fold" open data-fold="section">
-        <summary class="sec-summary chapter-summary-sim">
-          <span class="sec-summary-left">
-            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
-            <span class="chapter-badge sim">STEP 4A &middot; PART 1: AGENT SIMULATION (CI / PRE-LAUNCH)</span>
-          </span>
-          <span class="chapter-meta">Visuals A&ndash;C (Slides 1&ndash;3) + Inputs/Outputs Flow &middot; PR #1 FAIL vs PR #2 PASS</span>
-        </summary>
-        <div class="sec-body">
-          <div class="chapter-banner chapter-sim" style="margin-top:0">
-            <p class="chapter-note" style="margin-top:0">
-              <strong>Console location:</strong> inside <code>Agents &rarr; Evaluation</code>
-              (no separate &lsquo;Simulation&rsquo; sidebar button &mdash; <code>Starting prompt</code> +
-              <code>Conversation plan</code> + <code>Agent data</code> + <code>Top issue clusters</code>
-              <strong>IS Agent Simulation</strong>, created via <code>New experiment &rarr; Generate sessions</code> /
-              <code>Simulate sessions</code> or CI <code>user_simulator_config</code>).
-            </p>
-          </div>
-
-          <div class="grid-3">
-            <div class="launch-card fail">
-              <div><span class="tag tag-red">PR #1 &middot; MERGE BLOCKED</span> <span class="tag tag-amber">Exp {_esc(ctx['weak_exp_id'])}</span></div>
-              <div class="score-line" style="color:var(--red)">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool</div>
-              <div class="launch-desc"><strong>{ctx['cluster_count']} Failure Clusters:</strong><br />{clusters_pills}</div>
-              <div class="launch-actions">
-                <a class="btn btn-red btn-sm" href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">Open PR #1 FAIL &#8599;</a>
-                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr1_fail'])}">Copy URL</button>
-              </div>
-            </div>
-            <div class="launch-card pass">
-              <div><span class="tag tag-green">PR #2 &middot; MERGE UNLOCKED</span> <span class="tag tag-blue">Exp {_esc(ctx['fixed_exp_id'])}</span></div>
-              <div class="score-line" style="color:var(--green)">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool</div>
-              <div class="launch-desc"><strong>{lift_ts_pts} lift</strong> across 12 scenarios &middot; <strong>0 Failure Clusters</strong> &middot; clears both CI gates (<code>0.80</code> / <code>0.85</code>).</div>
-              <div class="launch-actions">
-                <a class="btn btn-green btn-sm" href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">Open PR #2 PASS &#8599;</a>
-                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr2_pass'])}">Copy URL</button>
-              </div>
-            </div>
-            <div class="launch-card neutral">
-              <div><span class="tag tag-blue">ALL EVALUATIONS</span> <span class="tag tag-purple">us-central1</span></div>
-              <div class="score-line">Side-by-Side Runs</div>
-              <div class="launch-desc">Persisted CI &amp; PR runs tagged with <code>ENGINE_ID={eng}</code> &mdash; zero 5-minute wait during the meeting.</div>
-              <div class="launch-actions">
-                <a class="btn btn-primary btn-sm" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">All Evaluations &#8599;</a>
-                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['evals_list'])}">Copy URL</button>
-              </div>
-            </div>
-          </div>
-
-          {sim_slides_html}
-          {sim_io_diagram_html}
-        </div>
-      </details>
-    </section>
-
-    <!-- ==================== STEP 4B: AGENT OBSERVABILITY ==================== -->
-    <section id="sec-step4b">
+    <!-- ==================== STEP 4: LIVE DEMO VISUALS (OPEN by default) ==================== -->
+    <section id="sec-step4">
       <details class="sec-fold" open data-fold="section">
         <summary class="sec-summary chapter-summary-obs">
           <span class="sec-summary-left">
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
-            <span class="chapter-badge obs">STEP 4B &middot; PART 2: AGENT OBSERVABILITY (CD / LIVE RUNTIME &mdash; runtimeRevisions/{rev})</span>
+            <span class="sec-badge sec-badge-demo">STEP 4</span>
+            <span class="sec-summary-title">Live Demo Visuals (B &rarr; A &rarr; N &rarr; I &rarr; J &rarr; D)</span>
           </span>
-          <span class="chapter-meta">Visuals D&ndash;{last_visual_letter} (Slides 4&ndash;{total_slides}) &amp; Live Tabs &middot; Dashboard, Models, Revisions, Traces, Topology, Sessions, Playground, Online Monitor &amp; Governance</span>
+          <span class="sec-meta">6 featured Console visuals open by default &middot; 1-click us-central1 &amp; Observability links</span>
         </summary>
         <div class="sec-body">
-          <div class="grid-4">
+          {visual_index_html}
+
+          <div class="grid-4" style="margin-bottom:16px">
+            <div class="launch-card fail">
+              <div><span class="tag tag-red">PR #1 &middot; FAIL</span> <span class="tag tag-amber">us-central1</span></div>
+              <div class="score-line" style="color:var(--red)">{weak_ts_pct} Task &middot; {weak_tu_pct} Tool</div>
+              <div class="launch-desc">Exp <code>{_esc(ctx['weak_exp_id'])}</code> &middot; live <strong>Top Issue Clusters</strong> bar ({ctx['cluster_count']}+ clusters).</div>
+              <div class="launch-actions">
+                <a class="btn btn-red btn-sm" href="{_esc(u['pr1_fail'])}" target="_blank" rel="noopener">PR #1 FAIL &#8599;</a>
+                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['pr1_fail'])}">Copy</button>
+              </div>
+            </div>
+            <div class="launch-card pass">
+              <div><span class="tag tag-green">PR #2 &middot; PASS</span> <span class="tag tag-blue">us-central1</span></div>
+              <div class="score-line" style="color:var(--green)">{fixed_ts_pct} Task &middot; {fixed_tu_pct} Tool</div>
+              <div class="launch-desc">Exp <code>{_esc(ctx['fixed_exp_id'])}</code> &middot; <strong>{lift_ts_pts} lift</strong> &middot; 0 Task clusters.</div>
+              <div class="launch-actions">
+                <a class="btn btn-green btn-sm" href="{_esc(u['pr2_pass'])}" target="_blank" rel="noopener">PR #2 PASS &#8599;</a>
+                <a class="btn btn-sm" href="{_esc(u['evals_list'])}" target="_blank" rel="noopener">All Evals &#8599;</a>
+              </div>
+            </div>
             <div class="launch-card neutral">
               <div><span class="tag tag-blue">DASHBOARD</span> <span class="tag tag-green">rev {rev}</span></div>
-              <div style="font-weight:800;font-size:14.5px">Observability Dashboard</div>
-              <div class="launch-desc">Overview, Models (<code>{model}</code>), Tools, Usage, Logs, Revisions, Sessions &amp; Playground.</div>
+              <div style="font-weight:800;font-size:14.5px">Observability &amp; Traces</div>
+              <div class="launch-desc"><code>northstar-retail-returns</code> ({model}) Dashboard, Traces DAG/Waterfall &amp; Topology.</div>
               <div class="launch-actions">
                 <a class="btn btn-primary btn-sm" href="{_esc(u['dashboard'])}" target="_blank" rel="noopener">Dashboard &#8599;</a>
-                <a class="btn btn-sm" href="{_esc(u['overview'])}" target="_blank" rel="noopener">Overview &#8599;</a>
-              </div>
-            </div>
-            <div class="launch-card neutral">
-              <div><span class="tag tag-purple">OTEL TRACES</span> <span class="tag tag-green">0 Leaks</span></div>
-              <div style="font-weight:800;font-size:14.5px">Traces Explorer</div>
-              <div class="launch-desc">DAG + Waterfall latency split &amp; surfaced <code>ORDER_SERVICE_503</code> tool error spans.</div>
-              <div class="launch-actions">
-                <a class="btn btn-primary btn-sm" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Traces &#8599;</a>
-                <button class="btn btn-sm" type="button" data-copy-text="{_esc(u['traces'])}">Copy</button>
-              </div>
-            </div>
-            <div class="launch-card neutral">
-              <div><span class="tag tag-purple">TOPOLOGY</span> <span class="tag tag-amber">&lt;1h Window</span></div>
-              <div style="font-weight:800;font-size:14.5px">Registry &amp; Topology</div>
-              <div class="launch-desc">Auto-discovered <code>northstar-retail-returns</code> workload, live OTel edges &amp; Golden Signals.</div>
-              <div class="launch-actions">
-                <a class="btn btn-primary btn-sm" href="{_esc(u['topology'])}" target="_blank" rel="noopener">Topology &#8599;</a>
-                <a class="btn btn-sm" href="{_esc(u['registry'])}" target="_blank" rel="noopener">Registry &#8599;</a>
+                <a class="btn btn-sm" href="{_esc(u['traces'])}" target="_blank" rel="noopener">Traces &#8599;</a>
               </div>
             </div>
             <div class="launch-card neutral">
               <div><span class="tag tag-green">MONITOR ACTIVE</span> <span class="tag tag-amber">Alert &lt;80</span></div>
               <div style="font-weight:800;font-size:14.5px">Online Monitor &amp; Alert</div>
-              <div class="launch-desc">Monitor <code>{_esc(ctx['monitor_id'])}</code> wired to Quality Alert <code>{_esc(ctx['alert_id'])}</code> (&lt; 80/100).</div>
+              <div class="launch-desc">Monitor <code>{_esc(ctx['monitor_id'])}</code> (25/run cap) &rarr; Alert <code>{_esc(ctx['alert_id'])}</code>.</div>
               <div class="launch-actions">
                 <a class="btn btn-primary btn-sm" href="{_esc(u['monitor'])}" target="_blank" rel="noopener">Monitor &#8599;</a>
                 <a class="btn btn-sm" href="{_esc(u['alert'])}" target="_blank" rel="noopener">Alert &#8599;</a>
@@ -2575,17 +2615,40 @@ def build_v2_html(ctx: dict[str, Any]) -> str:
             </div>
           </div>
 
-          {obs_dashboard_slides}
+          {featured_slides_html}
+        </div>
+      </details>
+    </section>
+
+    <!-- ==================== APPENDIX (collapsed by default) ==================== -->
+    <section id="sec-appendix">
+      <details class="sec-fold" data-fold="section">
+        <summary class="sec-summary chapter-summary-appx">
+          <span class="sec-summary-left">
+            <span class="fold-chevron" aria-hidden="true">&#9656;</span>
+            <span class="chapter-badge appx">APPENDIX &middot; ADDITIONAL VISUALS &amp; REFERENCE</span>
+          </span>
+          <span class="chapter-meta">9 additional Console visuals (collapsed) + Simulation Inputs/Outputs diagram + 6 sub-tab/governance cards</span>
+        </summary>
+        <div class="sec-body">
+          <div class="chapter-banner chapter-sim" style="margin-top:0">
+            <p class="chapter-note" style="margin-top:0">
+              <strong>Console location note:</strong> Agent Simulation lives inside <code>Agents &rarr; Evaluation</code>
+              (<code>locations/us-central1</code> renders the live <code>Top issue clusters:</code> bar). Expand any backup slide below for deep-dive Q&amp;A.
+            </p>
+          </div>
+
+          {appendix_slides_html}
+          {sim_io_diagram_html}
           {obs_subtab_cards}
-          {obs_rest_slides}
           {obs_gov_cards}
         </div>
       </details>
     </section>
 
-    <!-- ==================== PREP FOOTER ==================== -->
+    <!-- ==================== PREP FOOTER (collapsed by default) ==================== -->
     <section id="sec-prep" style="margin-bottom:0">
-      <details class="sec-fold prep-fold" open data-fold="section">
+      <details class="sec-fold prep-fold" data-fold="section">
         <summary class="sec-summary prep-summary">
           <span class="sec-summary-left">
             <span class="fold-chevron" aria-hidden="true">&#9656;</span>
