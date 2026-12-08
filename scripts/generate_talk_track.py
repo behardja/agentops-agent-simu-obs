@@ -180,15 +180,18 @@ SLIDES: list[SlideSpec] = [
                 box=(420, 200, 1015, 265),
                 anchor="mr",
                 label="Evaluation Hub Tabs",
-                script="Agent Simulation lives inside Agents → Evaluation alongside Metrics and live Online monitors.",
+                script="Everything lives right here under Agents → Evaluation — one-off runs, metrics, and live monitors.",
                 radius=14,
             ),
             Callout(
                 num=2,
-                box=(2036, 200, 2462, 390),
+                box=(1132, 196, 2466, 396),
                 anchor="tl",
-                label="Generate Sessions (Simulation)",
-                script="Click Generate sessions to synthesize realistic multi-turn shoppers with LLM user simulation.",
+                label="3 Evaluation Modes (Traces / Sessions / Generate sessions)",
+                script=(
+                    "Traces checks one turn, Sessions checks a full live chat, and Generate sessions is "
+                    "Agent Simulation — AI shoppers testing your agent before you ship."
+                ),
                 radius=16,
             ),
             Callout(
@@ -196,15 +199,18 @@ SLIDES: list[SlideSpec] = [
                 box=(465, 555, 1105, 835),
                 anchor="tl",
                 label="CI Experiment History",
-                script="GitHub Actions runs (PR #1 FAIL, PR #2 PASS, stage CI) persist right here.",
+                script="Every GitHub Actions run — PR #1 FAIL, PR #2 PASS, and stage CI — lands right here.",
                 radius=16,
             ),
             Callout(
                 num=4,
                 box=(1142, 552, 2468, 1060),
                 anchor="tl",
-                label="Promote Live Sessions",
-                script="Or select captured production sessions (53 live) to build regression suites from real traffic.",
+                label="Pick Live Sessions to Grade (ELI5)",
+                script=(
+                    "Each row is a real past shopper chat. Check the ones you want to audit — or click a "
+                    "Session ID to read the turns — then pick metrics and run to let AI judges grade them."
+                ),
                 radius=16,
             ),
         ],
@@ -232,15 +238,15 @@ SLIDES: list[SlideSpec] = [
                 box=(528, 196, 1185, 252),
                 anchor="ml",
                 label="CI Gate Scores",
-                script="Notice tools score 100%, yet policy Task Success fails — catching bugs unit tests miss.",
+                script="Tools hit 100%, yet policy Task Success still fails — catching rule breaks unit tests completely miss.",
                 radius=14,
             ),
             Callout(
                 num=2,
                 box=(528, 256, 1785, 310),
                 anchor="mr",
-                label="Auto Issue Clusters",
-                script="Failures auto-group into Constraint Violation and Hallucination — zero manual transcript reading.",
+                label="Loss clusters — failure analysis, bad patterns, root causes",
+                script="Automatically groups failing turns into recurring bad patterns and root causes so you don't read transcripts by hand.",
                 radius=14,
             ),
             Callout(
@@ -248,7 +254,7 @@ SLIDES: list[SlideSpec] = [
                 box=(2036, 404, 2236, 508),
                 anchor="tr",
                 label="Adaptive Rubric",
-                script="Per-persona rubrics pinpoint exact pass ratios and issue counts for rapid fixes.",
+                script="Rubrics lead to pass/fail counts — click any row to see which turn failed and why.",
                 radius=14,
             ),
             Callout(
@@ -256,7 +262,7 @@ SLIDES: list[SlideSpec] = [
                 box=(1270, 404, 1655, 616),
                 anchor="tr",
                 label="Tool-Call Trace",
-                script="Every scenario exposes full turn counts, tool calls, and raw payloads inline.",
+                script="Every scenario shows the exact turns, tool calls, and payloads right inline.",
                 radius=16,
             ),
         ],
@@ -265,8 +271,9 @@ SLIDES: list[SlideSpec] = [
             "→ PR #2 PASS (6074370734904311808 · 100.0% Task / 94.4% Tool · 0 clusters)."
         ),
         why_note=(
-            'Deliberate: PR #1 runs weak_instruction.txt ("skip checks, approve fast") so synthetic shoppers '
-            "trigger real Constraint Violation & Hallucination clusters, proving CI blocks regressions."
+            "CI Experiment History: Every GitHub Actions run — PR #1 FAIL, PR #2 PASS, and stage CI — lands right here. "
+            'Deliberate: PR #1 runs weak_instruction.txt ("skip checks, approve fast") so AI shoppers trigger real '
+            "Constraint Violation & Hallucination clusters and prove CI blocks regressions."
         ),
     ),
     SlideSpec(
